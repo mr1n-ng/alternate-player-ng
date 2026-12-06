@@ -2,6 +2,8 @@
 
 Alternate Player for Twitch.tv NG is a community continuation of Alexander Choporov’s (CoolCmd) Firefox add-on. The original appears unmaintained. Its latest listed release is 2026.6.21, published June 21, 2026. [Original add-on and release history](https://addons.mozilla.org/en-US/firefox/addon/twitch_5/versions/)
 
+It replaces Twitch’s desktop live player with an alternate player that supports quality selection, buffering controls, instant replay, and a docked chat. [Download the latest XPI](https://github.com/mr1n-ng/alternate-player-ng/releases/latest)
+
 ## What NG fixes
 
 - Plays unencrypted fMP4 streams that the original could mislabel as encrypted. HEVC is available when supported by Firefox and the device. H.264 remains available when Twitch offers it, and protected streams can open in Twitch.
@@ -14,9 +16,29 @@ CoolCmd created the original player. The existing donation link still goes to hi
 
 The original BSD 3-Clause license and asset attributions are included in [extension/LICENSE](extension/LICENSE). The fMP4 and HEVC demuxing code is based on the playback patch by Alagesia. [ATP-Twitch playback commit](https://github.com/Alagesia/ATP-Twitch/commit/5a0410ab20ec5edba226eafcbce0d5039ccaa1a8)
 
-## Try the build
+## Install temporarily
 
-Use Firefox 140 or newer. In `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on** and open `extension/manifest.json` or the XPI under `dist/`. The extension uses its own ID and a separate settings store. You can import the original player’s settings from a JSON export. For testing, disable the old add-on in the test profile so only one extension handles Twitch navigation. Permanent installation in standard Firefox requires Mozilla signing. [Firefox temporary installation](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
+The XPI on [GitHub Releases](https://github.com/mr1n-ng/alternate-player-ng/releases/latest) works as a temporary add-on in Firefox 140 or newer. It was checked in Firefox 160 and Firefox ESR 153.8, and tested in Zen Browser by the project maintainer.
+
+1. Download the `.xpi` from the release assets.
+2. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the downloaded XPI.
+3. Go to a Twitch live channel and click the **5** icon. Click the chat icon or press **C** to toggle chat.
+
+The temporary install lasts until Firefox restarts. Standard Firefox requires Mozilla signing for permanent installation. If the original add-on is also enabled, disable it while trying NG so both players do not handle the same Twitch pages. You can import the original player’s settings from a JSON export. [Firefox temporary installation](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
+
+## Playback flow
+
+```mermaid
+flowchart TD
+    A["Open a Twitch live channel"] --> B["Twitch page button opens the NG player"]
+    B --> C["Load Twitch's playlist and choose a supported quality"]
+    C --> D["MPEG-TS or clear fragmented MP4"]
+    C --> E["Protected or unsupported stream → Open in Twitch"]
+    D --> F["Media worker prepares segments for Firefox playback"]
+    B --> G["Chat button or C opens the Twitch sidebar"]
+```
+
+The Twitch page integration is in `extension/content.js`. The player handles playlists and browser playback in `extension/player.js`, and `extension/worker.js` prepares video and audio segments.
 
 ## Playback and privacy
 
@@ -30,3 +52,12 @@ node --test test/playback.test.mjs
 ```
 
 The regression test uses an FFmpeg build with libx264, libx265, and AAC encoding. It generates short synthetic fixtures in a temporary directory.
+
+
+## Maintenance plan
+
+1. **Verify playback on more setups.** Check signed-in 1440p HEVC on supported hardware and record the Zen versions and platforms that work.
+2. **Turn reports into regression tests.** Focus on Twitch playlist changes, reconnects, quality switches, and the chat sidebar. Use synthetic media or local diagnostics that exclude credentials.
+3. **Prepare a signed release.** Complete Mozilla signing for permanent installation. Keep the GitHub release notes explicit about which builds are signed.
+
+For each release, update the version in `extension/manifest.json`, run the regression tests, verify installation in a fresh browser profile, build the XPI, then tag the tested commit and attach the package and its SHA-256 checksum to the GitHub release.
