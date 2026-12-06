@@ -245,14 +245,7 @@
 	},
 	"J0219":
 	{
-		"message": "This broadcast is encrypted. The $FULL_EXTENSION_NAME$ extension does not support encrypted broadcasts. Click the “Back” button to return to the previous page.",
-		"placeholders":
-		{
-			"FULL_EXTENSION_NAME":
-			{
-				"content": "Alternate Player for Twitch.tv"
-			}
-		}
+		"message": "This stream is protected. Open it in Twitch to continue."
 	},
 	"J0220":
 	{
@@ -1051,7 +1044,7 @@
 	},
 	"J0731":
 	{
-		"message": "Watch this broadcast on Twitch.tv website"
+		"message": "Open in Twitch"
 	},
 	"F1000":
 	{
@@ -1319,7 +1312,7 @@
 	},
 	"F1506":
 	{
-		"message": "<p data-image=\"svg-fail\">The following features of the Twitch.tv website are not available in the player: playback of videos, playback of encrypted broadcasts (including 2K+ quality), Whispers, Twitch extensions (not to be confused with browser extensions), subtitles.</p>",
+		"message": "<p>The alternate player supports live streams, including supported 1440p renditions. Use Twitch for protected streams, videos, Whispers, Twitch extensions, and subtitles.</p>",
 		"description": "Часть справки."
 	},
 	"F1507":
@@ -1334,7 +1327,7 @@
 	},
 	"F1510":
 	{
-		"message": "<p>If you have problems with the Alternate Player for Twitch.tv extension, click “Contact the extension developer” in the player menu.</p>",
+		"message": "<p>Open the player menu and choose “Save local diagnostics” to download basic playback information.</p>",
 		"description": "Часть справки. Копия F0528."
 	},
 	"F1511":
@@ -1362,11 +1355,11 @@
 	},
 	"F1517":
 	{
-		"message": "<p>Player and chat can be broken by: browser extensions, ad blockers, firewalls, antiviruses, VPN. To diagnose a problem, try temporarily turning off all of the above. Here are the <a href='https://coolcmd.github.io/img/tw5/privacy%20badger%20options.png' target='_blank' rel='noopener noreferrer'>Privacy Badger extension settings</a>, which do not interfere with chat.</p>"
+		"message": "<p>If a stream stops playing, check the same channel in Twitch. Select an available lower quality if your browser has trouble decoding the source quality.</p>"
 	},
 	"F1570":
 	{
-		"message": "<p>Chat is developed by Twitch. The extension just inserts <b>popout</b> chat into its player (and adapts content to the chat width you specify). This chat has some limitations compared to the chat on Twitch.tv website.</p>",
+		"message": "<p>Click the chat button or press C to open the Twitch popout chat in a new tab.</p>",
 		"description": "Часть справки."
 	},
 	"F1571":
@@ -1400,5 +1393,26 @@
 	{
 		"message": "<p>There are <a href='https://support.mozilla.org/kb/about-picture-picture-firefox'>three ways</a> to enter Picture-in-Picture mode. You can open multiple Picture-in-Picture windows. Pause in this window is not yet available.</p>",
 		"description": "Часть справки для Firefox. См. также F1068."
+	},
+	"R0001": {
+		"message": "Save local diagnostics"
+	},
+	"R0002": {
+		"message": "The alternate player ran into a playback error."
+	},
+	"R0003": {
+		"message": "Reload player"
+	},
+	"R0004": {
+		"message": "Open Twitch chat in a new tab (C)"
+	},
+	"R0005": {
+		"message": "This stream needs a format or codec the alternate player cannot play."
+	},
+	"R0006": {
+		"message": "Open the alternate player from a Twitch channel page."
+	},
+	"R0007": {
+		"message": "<p>Added fMP4 and HEVC playback for compatible streams. Protected streams can open in Twitch. Diagnostics are saved locally, and chat opens in its own Twitch tab.</p>"
 	}
 }

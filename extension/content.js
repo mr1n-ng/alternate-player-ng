@@ -32,9 +32,9 @@ function завершитьРаботу(пИсключениеИлиКодСоо
 
 function задатьАдресСтраницы(сАдрес, лЗаменить = false) {
 	chrome.runtime.sendMessage({
-		сЗапрос: 'ЗапуститьПроигрыватель',
-		сАдрес,
-		лЗаменить
+		type: 'openPlayer',
+		channel: new URLSearchParams(сАдрес).get('channel'),
+		replace: лЗаменить
 	});
 }
 

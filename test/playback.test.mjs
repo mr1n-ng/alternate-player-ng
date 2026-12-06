@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import vm from 'node:vm'
+
+const readExtension = (name, encoding) => readFileSync(new URL('../extension/' + name, import.meta.url), encoding)
+const player = readExtension('player.js', 'utf8')
+
+test('HLS parser accepts clear fragmented MP4 and excludes unsupported codecs', () => {
+    const format = player.slice(player.indexOf('class ОшибкаФорматаHLS'), player.indexOf('const м_Список ='))
+    const parser = player.slice(player.indexOf('\tfunction РазобратьСписок('), player.indexOf('\tfunction этотСписокЗаканчиваетсяРекламой('))
+    const parse = vm.runInNewContext(format + parser + '\nРазобратьСписок', {
+        Проверить: value => assert.ok(value),
+        ResolveRelativeUrl: (path, base) => new URL(path, base).href,
+        MediaSource: { isTypeSupported: mime => !/hev1|hvc1/.test(mime) },
+        м_Журнал: { Вот() {}, Ой() {}, Окак() {}, ФорматироватьЧисло: String },
+        м_Статистика: { РазобранСписокСегментов() {} },
+        м_i18n: { ФорматироватьЧисло: String },
+        м_Twitch: {
+            этоРекламныйСегмент: () => false,
+            получитьПоддерживаемыеКодеки: () => 'h264',
+            сортироватьСписокВариантов: value => value,
+        },
+        _чИдСессии: 1,
+    })
+    const base = 'https://video.ttvnw.net/live/media.m3u8'
+    const segment = '#EXTINF:4.0,live\nvideo.m4s\n'
+    const parseMedia = tags => parse(false, base, '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n' + tags + segment)
+    assert.equal(parseMedia('#EXT-X-MAP:URI="init.mp4"\n').моСегменты[0].сАдресИнициализации,
+        'https://video.ttvnw.net/live/init.mp4')
+    assert.equal(parseMedia('#EXT-X-KEY:METHOD=NONE\n').моСегменты.length, 1)
+    assert.throws(() => parseMedia('#EXT-X-KEY:METHOD=SAMPLE-AES,URI="test.key"\n'), { message: 'J0219' })
+    assert.throws(() => parseMedia('#EXT-X-MAP:URI="init.mp4",BYTERANGE="512@0"\n'), { message: 'R0005' })
+
+    const master = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS="hvc1.1.6.L150.90,mp4a.40.2",VIDEO="chunked"
+hevc.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2200000,CODECS="avc1.640028,mp4a.40.2",VIDEO="720p"
+avc.m3u8
+`
+    const {моВарианты: variants} = parse(true, base, master)
+    assert.equal(variants.length, 1)
+    assert.equal(variants[0].сАбсолютныйАдресСпискаСегментов, 'https://video.ttvnw.net/live/avc.m3u8')
+})
+
+test('worker remuxes H.264 MPEG-TS and clear H.264 and HEVC fMP4', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'alternate-player-media-'))
+    const cases = [
+        { name: 'ts', codec: 'libx264', output: /avc1\./ },
+        { name: 'avc', init: 'avc-init.mp4', codec: 'libx264', output: /avc1\./ },
+        { name: 'hevc', init: 'hevc-init.mp4', codec: 'libx265', output: /(?:hvc1|hev1)\./ },
+    ]
+    try {
+        for (const fixture of cases) {
+            generateMedia(directory, fixture)
+            const sources = ['0', '1'].map(number =>
+                readFileSync(join(directory, fixture.name + number + (fixture.init ? '.m4s' : '.ts'))))
+            const header = fixture.init ? readFileSync(join(directory, fixture.init)) : Buffer.alloc(0)
+            const remux = await remuxSegments(sources.map(segment => Buffer.concat([header, segment])), fixture.output)
+            const result = join(directory, fixture.name + '-remux.mp4')
+            writeFileSync(result, Buffer.concat(remux))
+            const streams = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name',
+                '-of', 'csv=p=0', result], {encoding: 'utf8'}).trim().split('\n')
+            assert.deepEqual(streams, [fixture.name === 'hevc' ? 'hevc' : 'h264', 'aac'])
+        }
+    } finally {
+        rmSync(directory, {recursive: true, force: true})
+    }
+})
+
+function generateMedia(directory, { name, init, codec }) {
+    const encoding = codec === 'libx265'
+        ? ['-x265-params', 'pools=none:frame-threads=1:keyint=30:min-keyint=30:scenecut=0:log-level=error', '-tag:v', 'hvc1']
+        : ['-g', '30', '-sc_threshold', '0']
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=30',
+        '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '2',
+        '-c:v', codec, '-preset', 'ultrafast', '-threads', '1', ...encoding, '-c:a', 'aac',
+        '-f', 'hls', '-hls_time', '1', '-hls_playlist_type', 'vod',
+        ...(init ? ['-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', init] : []),
+        join(directory, name + '.m3u8')])
+}
+
+async function remuxSegments(segments, expectedCodec) {
+    const wasm = readExtension('wasm.wasm')
+    const messages = []
+    const log = []
+    let receiveResult
+    const worker = vm.createContext({
+        performance,
+        navigator: { userAgent: 'Firefox/160.0' },
+        fetch: async name => {
+            assert.equal(name, 'wasm.wasm')
+            return { arrayBuffer: async () => wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength) }
+        },
+        postMessage(message) {
+            if (message[0] === 2) log.push(...message[2])
+            if ([1, 3, 4].includes(message[0])) receiveResult(structuredClone(message))
+        },
+    })
+    vm.runInContext('self = globalThis', worker)
+    vm.runInContext(readExtension('worker.js', 'utf8'), worker, {filename: 'worker.js'})
+    for (const [index, segment] of segments.entries()) {
+        worker.bytes = segment
+        worker.sequence = index + 1
+        const packet = await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('worker produced no result')), 4000)
+            receiveResult = value => {
+                clearTimeout(timeout)
+                resolve(value)
+            }
+            vm.runInContext('onmessage({data: {пДанные: Uint8Array.from(bytes).buffer, чНомер: sequence, лРазрыв: sequence === 1, чДлительность: 1}})', worker)
+        })
+        assert.equal(packet[0], 1, log.slice(-12).join('\n'))
+        const data = packet[1].пДанные
+        assert.ok(data.мбМедиасегмент?.length, log.slice(-12).join('\n'))
+        if (index === 0) {
+            assert.match(data.сКодеки, expectedCodec)
+            assert.ok(data.лЕстьВидео && data.лЕстьЗвук)
+            messages.push(data.мбСегментИнициализации)
+        }
+        messages.push(data.мбМедиасегмент)
+    }
+    return messages
+}
