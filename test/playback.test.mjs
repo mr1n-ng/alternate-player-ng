@@ -46,6 +46,25 @@ avc.m3u8
     assert.equal(variants[0].сАбсолютныйАдресСпискаСегментов, 'https://video.ttvnw.net/live/avc.m3u8')
 })
 
+test('local diagnostics export includes only the build and media status', () => {
+    const start = player.indexOf('const м_Отладка =')
+    const closing = '\n})();'
+    const source = player.slice(start, player.indexOf(closing, start) + closing.length)
+    let contents
+    const diagnostics = vm.runInNewContext(source + '\nм_Отладка', {
+        ВЕРСИЯ_РАСШИРЕНИЯ: '2026.12.6',
+        document: {
+            cookie: 'twilight-user=fixture-session',
+            getElementById: () => ({ readyState: 2, error: { code: 3, message: 'Fixture detail' } }),
+        },
+        ЗаписатьТекстВЛокальныйФайл(data) {
+            contents = JSON.parse(data)
+        },
+    })
+    diagnostics.СохранитьДиагностику()
+    assert.deepEqual(contents, { version: '2026.12.6', failure: null, mediaErrorCode: 3, mediaReadyState: 2 })
+})
+
 test('worker remuxes H.264 MPEG-TS and clear H.264 and HEVC fMP4', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'alternate-player-media-'))
     const cases = [
