@@ -1359,7 +1359,7 @@
 	},
 	"F1570":
 	{
-		"message": "<p>Click the chat button or press C to toggle Twitch’s own chat in the Firefox sidebar. In Firefox containers, chat opens in a tab in the same container.</p>",
+		"message": "<p>Click the chat button or press C to toggle Twitch chat. Firefox uses its sidebar, Chromium uses Split View when available. Choose Left or Right in the Chromium player settings. Firefox containers and browsers without docking open chat in a tab.</p>",
 		"description": "Часть справки."
 	},
 	"F1571":
@@ -1404,7 +1404,7 @@
 		"message": "Reload player"
 	},
 	"R0004": {
-		"message": "Toggle Twitch chat in the sidebar (C)"
+		"message": "Toggle docked Twitch chat (C)"
 	},
 	"R0005": {
 		"message": "This stream needs a format or codec the alternate player cannot play."
@@ -1426,5 +1426,20 @@
 	},
 	"R0012": {
 		"message": "<p>Renamed to Alternate Player for Twitch.tv NG to continue CoolCmd’s original add-on, which appears unmaintained. Twitch chat is docked again in the Firefox sidebar.</p>"
+	},
+	"R0013": {
+		"message": "Chat position"
+	},
+	"R0014": {
+		"message": "Left"
+	},
+	"R0015": {
+		"message": "Right"
+	},
+	"R0017": {
+		"message": "Close the current split view before opening Twitch chat."
+	},
+	"R0018": {
+		"message": "<p>Added a Chromium test build with left or right docking for Twitch chat in supported browsers.</p>"
 	}
 }

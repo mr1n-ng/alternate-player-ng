@@ -107,7 +107,7 @@ function проверитьРазрешенияРасширения() {
 	}
 	return new Promise(фВыполнить => {
 		chrome.permissions.contains({
-			origins: chrome.runtime.getManifest().permissions.filter(сРазрешение => сРазрешение.includes(':'))
+			origins: chrome.runtime.getManifest().host_permissions ?? chrome.runtime.getManifest().permissions.filter(сРазрешение => сРазрешение.includes(':'))
 		}, лРазрешено => {
 			if (chrome.runtime.lastError) {
 				console.error('permissions.contains', chrome.runtime.lastError.message);
@@ -125,27 +125,27 @@ function проверитьРазрешенияРасширения() {
 
 получитьТекущуюВкладку.cХранилищеПеченек = '';
 
-function получитьТекущуюВкладку() {
-	return new Promise(фВыполнить => {
-		chrome.tabs.getCurrent(ДобавитьОбработчикИсключений(оВкладка => {
-			if (chrome.runtime.lastError || !ЭтоОбъект(оВкладка) || !Number.isSafeInteger(оВкладка.id) || оВкладка.id === chrome.tabs.TAB_ID_NONE) {
-				console.error('tabs.getCurrent', chrome.runtime.lastError && chrome.runtime.lastError.message);
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
-			}
-			получитьТекущуюВкладку.чИдВкладки = оВкладка.id;
-			if (typeof оВкладка.cookieStoreId == 'string') {
-				получитьТекущуюВкладку.cХранилищеПеченек = оВкладка.cookieStoreId;
-			}
-			м_Журнал[получитьТекущуюВкладку.cХранилищеПеченек ? 'Вот' : 'Ой'](`[API] Хранилище печенек: ${получитьТекущуюВкладку.cХранилищеПеченек}`);
-			фВыполнить();
-		}));
-	});
+async function получитьТекущуюВкладку() {
+	const tab = await extensionApi.tabs.getCurrent();
+	if (!Number.isSafeInteger(tab?.id) || tab.id < 0) {
+		м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+	}
+	получитьТекущуюВкладку.чИдВкладки = tab.id;
+	получитьТекущуюВкладку.лРазделениеПоддерживается = !extensionApi.sidebarAction && typeof extensionApi.tabs.createSplit === 'function' &&
+		Number.isInteger(tab.splitViewId);
+	if (typeof tab.cookieStoreId === 'string') {
+		получитьТекущуюВкладку.cХранилищеПеченек = tab.cookieStoreId;
+	} else {
+		// Chromium exposes tab membership on cookie stores, including the incognito store.
+		const stores = await extensionApi.cookies.getAllCookieStores().catch(() => []);
+		получитьТекущуюВкладку.cХранилищеПеченек = stores.find(store => store.tabIds.includes(tab.id))?.id ?? '';
+	}
 }
 
 const TWITCH_COOKIE_URL = 'https://www.twitch.tv/';
 
 function прочитатьПеченькуTwitch(имя, storeId) {
-	return browser.cookies.get({name: имя, url: TWITCH_COOKIE_URL, storeId});
+	return extensionApi.cookies.get({name: имя, url: TWITCH_COOKIE_URL, storeId});
 }
 
 function ОткрытьАдресВНовойВкладке(сАдрес) {
@@ -165,9 +165,10 @@ function ОткрытьАдресВНовойВкладке(сАдрес) {
 }
 
 let используетсяБоковойЧат = false;
+let меняетсяРазделенныйЧат = false;
 
 async function НастроитьЧат() {
-	const sidebar = browser.sidebarAction;
+	const sidebar = extensionApi.sidebarAction;
 	const tabId = получитьТекущуюВкладку.чИдВкладки;
 	// Firefox's sidebar doesn't inherit a tab's container identity.
 	if (sidebar && получитьТекущуюВкладку.cХранилищеПеченек === 'firefox-default') {
@@ -176,18 +177,63 @@ async function НастроитьЧат() {
 			используетсяБоковойЧат = true;
 		} catch (_) {}
 	}
+	const split = получитьТекущуюВкладку.лРазделениеПоддерживается;
+	const положение = Узел('стороначата');
+	положение.closest('.настройка').hidden = !split;
+	положение.value = м_Настройки.Получить('сСторонаЧата');
+	положение.addEventListener('change', () => м_Настройки.Изменить('сСторонаЧата', положение.value));
 	const кнопка = Узел('переключитьчат');
-	const подпись = используетсяБоковойЧат ? 'R0004' : 'R0010';
+	const подпись = используетсяБоковойЧат || split ? 'R0004' : 'R0010';
 	кнопка.dataset.i18n = '^' + подпись;
 	кнопка.setAttribute('aria-label', Текст(подпись));
 }
 
+async function ПереключитьРазделенныйЧат() {
+	if (меняетсяРазделенныйЧат) {
+		return;
+	}
+	меняетсяРазделенныйЧат = true;
+	const tabs = extensionApi.tabs;
+	try {
+		const tab = await tabs.getCurrent();
+		const url = new URL(м_Twitch.ПолучитьАдресПанелиЧата());
+		if (tab.splitViewId >= 0) {
+			const splitTabs = await tabs.query({ windowId: tab.windowId, splitViewId: tab.splitViewId });
+			const chat = splitTabs.find(peer => {
+				const address = peer.pendingUrl || peer.url;
+				if (peer.id === tab.id || !address) {
+					return false;
+				}
+				const peerUrl = new URL(address);
+				return peerUrl.origin === url.origin && peerUrl.pathname === url.pathname;
+			});
+			if (chat) {
+				await tabs.remove(chat.id);
+			} else {
+				Узел('переключитьчат').title = Текст('R0017');
+				м_Уведомление.ПоказатьЖопу();
+			}
+		} else {
+			const left = м_Настройки.Получить('сСторонаЧата') === 'left';
+			await tabs.create({url: url.href, splitWithTabId: tab.id, windowId: tab.windowId,
+				index: tab.index + (left ? 0 : 1), pinned: tab.pinned, active: false});
+			Узел('переключитьчат').title = Текст('R0004');
+		}
+	} catch (_) {
+		м_Уведомление.ПоказатьЖопу();
+	} finally {
+		меняетсяРазделенныйЧат = false;
+	}
+}
+
 function ПереключитьЧат() {
 	if (используетсяБоковойЧат) {
-		browser.sidebarAction.toggle().catch(() => м_Уведомление.ПоказатьЖопу());
-	} else {
-		ОткрытьАдресВНовойВкладке(м_Twitch.ПолучитьАдресПанелиЧата());
+		return extensionApi.sidebarAction.toggle().catch(() => м_Уведомление.ПоказатьЖопу());
 	}
+	if (получитьТекущуюВкладку.лРазделениеПоддерживается) {
+		return ПереключитьРазделенныйЧат();
+	}
+	ОткрытьАдресВНовойВкладке(м_Twitch.ПолучитьАдресПанелиЧата());
 }
 
 function ЗаписатьТекстВЛокальныйФайл(сТекст, сТипДанных, сИмяФайла) {
@@ -1898,7 +1944,7 @@ const м_Новости = (() => {
 	const ПОКАЗЫВАТЬ_ВСЕГДА = '2000.2.2';
 	const ПОЛНАЯ_СПРАВКА = '2000.3.3';
 	const ДЛЯ_ПЛАНШЕТА = '2000.4.4';
-	const _мНовости = [ [ '2026.12.6.1', 'J1010', 'R0012' ], [ '2026.12.6', 'J1010', 'R0007' ], [ '2026.6.21', 'J1010', 'F1079' ], [ '2026.6.21', 'F1500', 'F1573', 'F1515' ], [ '2026.6.21', 'J1513', 'F1080' ], [ '2025.5.28', 'J1010', 'F1078' ], [ '2024.7.3', 'J1010', 'F1076' ], [ '2024.6.14', 'J1010', 'F1077' ], [ '2024.6.5', 'J1010', 'F1074' ], [ '2024.5.31', 'F1072', 'F1073' ], [ '2021.12.17', 'J1066', 'F1070', 'F1514' ], [ '2021.12.17', 'J1010', 'F1069' ], [ '2021.3.7', 'J1010', 'F1584' ], [ '2020.10.30', 'J1066', 'F1067' ], [ '2020.10.5', 'J1010', 'F1065' ], [ '2019.10.9', 'J1010', 'F1064' ], [ '2019.3.17', 'J1010', 'F1063' ], [ '2018.10.28', 'J1010', 'F1062' ], [ '2018.8.17', 'J1010', 'F1060' ], [ '2018.7.30', 'J1010', 'F1059' ], [ '2018.6.27', 'J1010', 'F1058' ], [ '2018.6.12', 'J1010', 'F1057' ], [ '2018.5.18', 'J1010', 'F1049' ], [ '2018.4.6', 'J1010', 'F1047' ], [ '2018.3.5', 'J1041', 'F1042' ], [ '2018.2.17', 'J1010', 'F1044' ], [ '2018.1.7', 'J1010', 'F1043' ], [ '2017.11.8', 'J1039', 'F1040' ], [ '2017.11.6', 'J1010', 'F1037' ], [ '2017.10.22', 'J1010', 'F1023' ], [ '2017.10.14', 'J1010', 'F1020' ], [ '2017.9.11', 'J1010', 'F1018' ], [ '2017.8.8', 'J1035', 'F1017' ], [ '2017.6.23', 'J1010', 'F1014' ], [ '2017.5.29', 'J1010', 'F1013' ], [ '2017.3.31', 'J1031', 'F1012' ], [ '2017.2.26', 'J1030', 'F1011' ], [ ПОЛНАЯ_СПРАВКА, 'F1500', 'F1503', 'F1502', 'F1509', 'F1573', 'F1584', 'F1504', 'F1507', 'F1516', 'F1511' ], [ ПОЛНАЯ_СПРАВКА, 'J1513', 'F1570', 'F1517', 'F1506', 'F1510' ], [ ПОКАЗАТЬ_ОДИН_РАЗ, 'F1500', 'F1501' ], [ ДЛЯ_ПЛАНШЕТА, 'J1055', 'F1056' ], [ ПОКАЗЫВАТЬ_ВСЕГДА, 'J1003', 'F1000' ] ];
+	const _мНовости = [ [ '2026.12.6.2', 'J1010', 'R0018' ], [ '2026.12.6.1', 'J1010', 'R0012' ], [ '2026.12.6', 'J1010', 'R0007' ], [ '2026.6.21', 'J1010', 'F1079' ], [ '2026.6.21', 'F1500', 'F1573', 'F1515' ], [ '2026.6.21', 'J1513', 'F1080' ], [ '2025.5.28', 'J1010', 'F1078' ], [ '2024.7.3', 'J1010', 'F1076' ], [ '2024.6.14', 'J1010', 'F1077' ], [ '2024.6.5', 'J1010', 'F1074' ], [ '2024.5.31', 'F1072', 'F1073' ], [ '2021.12.17', 'J1066', 'F1070', 'F1514' ], [ '2021.12.17', 'J1010', 'F1069' ], [ '2021.3.7', 'J1010', 'F1584' ], [ '2020.10.30', 'J1066', 'F1067' ], [ '2020.10.5', 'J1010', 'F1065' ], [ '2019.10.9', 'J1010', 'F1064' ], [ '2019.3.17', 'J1010', 'F1063' ], [ '2018.10.28', 'J1010', 'F1062' ], [ '2018.8.17', 'J1010', 'F1060' ], [ '2018.7.30', 'J1010', 'F1059' ], [ '2018.6.27', 'J1010', 'F1058' ], [ '2018.6.12', 'J1010', 'F1057' ], [ '2018.5.18', 'J1010', 'F1049' ], [ '2018.4.6', 'J1010', 'F1047' ], [ '2018.3.5', 'J1041', 'F1042' ], [ '2018.2.17', 'J1010', 'F1044' ], [ '2018.1.7', 'J1010', 'F1043' ], [ '2017.11.8', 'J1039', 'F1040' ], [ '2017.11.6', 'J1010', 'F1037' ], [ '2017.10.22', 'J1010', 'F1023' ], [ '2017.10.14', 'J1010', 'F1020' ], [ '2017.9.11', 'J1010', 'F1018' ], [ '2017.8.8', 'J1035', 'F1017' ], [ '2017.6.23', 'J1010', 'F1014' ], [ '2017.5.29', 'J1010', 'F1013' ], [ '2017.3.31', 'J1031', 'F1012' ], [ '2017.2.26', 'J1030', 'F1011' ], [ ПОЛНАЯ_СПРАВКА, 'F1500', 'F1503', 'F1502', 'F1509', 'F1573', 'F1584', 'F1504', 'F1507', 'F1516', 'F1511' ], [ ПОЛНАЯ_СПРАВКА, 'J1513', 'F1570', 'F1517', 'F1506', 'F1510' ], [ ПОКАЗАТЬ_ОДИН_РАЗ, 'F1500', 'F1501' ], [ ДЛЯ_ПЛАНШЕТА, 'J1055', 'F1056' ], [ ПОКАЗЫВАТЬ_ВСЕГДА, 'J1003', 'F1000' ] ];
 	function задатьАдресДляПеревода(ссылка, переводимыйТекст) {
 		Проверить(ЭтоНепустаяСтрока(переводимыйТекст));
 		ссылка.href = `https://translate.google.com/?op=translate&sl=en&text=${encodeURIComponent(переводимыйТекст.trim())}`;
@@ -2913,7 +2959,7 @@ const м_Проигрыватель = (() => {
 		},
 		ОбработатьEnded() {
 			if (!this.лПауза) {
-				_oMediaElement.play();
+				ЗапроситьВоспроизведение();
 			}
 		},
 		ОбработатьTimeUpdate() {
@@ -3207,7 +3253,7 @@ const м_Проигрыватель = (() => {
 			ПоказатьСостояние('Окак', 'Начало воспроизведения');
 			_лЖдатьЗаполненияБуфера = true;
 			_лПропуститьWaiting = _oMediaElement.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
-			_oMediaElement.play();
+			ЗапроситьВоспроизведение();
 			м_Управление.ИзменитьСостояние(СОСТОЯНИЕ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ);
 		}
 	}
@@ -3462,6 +3508,14 @@ const м_Проигрыватель = (() => {
 			ПеремотатьПовторДо(Ограничить(_oMediaElement.currentTime + чПеремотатьНа, м_Шкала.ПолучитьНачало(), м_Шкала.ПолучитьКонец()));
 		}
 	}
+	function ЗапроситьВоспроизведение() {
+		_oMediaElement.play().catch(ошибка => {
+			// Returning to buffering can pause the element before play() finishes.
+			if (ошибка.name !== 'AbortError') {
+				м_Журнал.Ой(`[Проигрыватель] Не удалось начать воспроизведение: ${ошибка.name}`);
+			}
+		});
+	}
 	function ПереключитьПаузу() {
 		Проверить(м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ПОВТОР);
 		if (_оПовтор.лПауза = !_оПовтор.лПауза) {
@@ -3470,7 +3524,7 @@ const м_Проигрыватель = (() => {
 		} else {
 			м_Журнал.Окак('[Проигрыватель] Снимаю повтор с паузы');
 			_оПовтор.ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ);
-			_oMediaElement.play();
+			ЗапроситьВоспроизведение();
 		}
 		м_События.ПослатьСобытие('проигрыватель-пауза', _оПовтор.лПауза);
 	}
@@ -3545,7 +3599,7 @@ const м_Проигрыватель = (() => {
 			_oMediaElement.addEventListener(сСобытие, СледитьЗаСобытиямиMediaElement);
 		}
 		Проверить(_oMediaElement.paused);
-		_oMediaElement.play();
+		ЗапроситьВоспроизведение();
 		if (!_oMediaElement.paused) {
 			_oMediaElement.pause();
 			подключитьMediaSourceКMediaElement();
@@ -3563,7 +3617,7 @@ const м_Проигрыватель = (() => {
 			if (лПоказан) {
 				м_События.УдалитьОбработчик(сСобытие, ОбработатьПереходНаВкладку);
 				Проверить(_oMediaElement.paused);
-				_oMediaElement.play();
+				ЗапроситьВоспроизведение();
 				if (!_oMediaElement.paused) {
 					ПоказатьСостояние('Окак', 'Воспроизведение разблокировано');
 					_oMediaElement.pause();
@@ -5071,7 +5125,7 @@ const м_Twitch = (() => {
 		_сТокенЗрителя = authToken;
 		_сИмяЗрителя = displayName || login;
 		_сИдУстройства = устройство?.value || _сИдУстройства;
-		browser.cookies.onChanged.addListener(ДобавитьОбработчикИсключений(({removed, cause, cookie}) => {
+		extensionApi.cookies.onChanged.addListener(ДобавитьОбработчикИсключений(({removed, cause, cookie}) => {
 			if (cookie.storeId === storeId && cookie.name === 'twilight-user' &&
 				(cookie.domain === '.twitch.tv' || cookie.domain === 'www.twitch.tv') && cookie.path === '/' && !(removed && cause === 'overwrite')) {
 				const обновленный = разобратьПеченькуАвторизации(removed ? '' : cookie.value);
@@ -5410,9 +5464,6 @@ function ЗавершитьРаботу(лБыстро) {
 	}
 	if (window.top !== window) {
 		return;
-	}
-	if (!navigator.userAgent.includes('Firefox/')) {
-		м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0204');
 	}
 	const сКанал = new URLSearchParams(location.search).get('channel')?.toLowerCase();
 	if (!сКанал || !/^[a-z0-9_]{1,25}$/.test(сКанал)) {

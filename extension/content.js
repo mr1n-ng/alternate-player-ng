@@ -31,18 +31,11 @@ function завершитьРаботу(пИсключениеИлиКодСоо
 }
 
 function задатьАдресСтраницы(сАдрес, лЗаменить = false) {
-	chrome.runtime.sendMessage({
+	extensionApi.runtime.sendMessage({
 		type: 'openPlayer',
 		channel: new URLSearchParams(сАдрес).get('channel'),
 		replace: лЗаменить
-	});
-}
-
-function вставитьНаСтраницу(фВставить) {
-	const узСкрипт = document.createElement('script');
-	узСкрипт.textContent = `\n\t\t'use strict';\n\t\t(${фВставить})();\n\t`;
-	(document.head || document.documentElement).appendChild(узСкрипт);
-	узСкрипт.remove();
+	}).catch(ЗАГЛУШКА);
 }
 
 function этотАдресМожноПеренаправлять(оАдрес) {
@@ -131,60 +124,30 @@ function измененАдресСтраницы(сСпособ) {
 }
 
 function отменитьЗапрос() {
-	if (г_оЗапрос) {
-		м_Журнал.Окак('[content.js] Отменяю незавершенный запрос');
-		г_оЗапрос.abort();
-	}
+	г_оЗапрос = null;
 }
 
 function отправитьЗапрос() {
-	м_Журнал.Окак(`[content.js] Посылаю запрос для канала ${г_сКодКанала}`);
-	г_оЗапрос = new XMLHttpRequest();
-	г_оЗапрос.addEventListener('loadend', обработатьОтвет);
-	г_оЗапрос.open('POST', 'https://gql.twitch.tv/gql#origin=twilight');
-	г_оЗапрос.responseType = 'json';
-	г_оЗапрос.timeout = 15e3;
-	г_оЗапрос.setRequestHeader('Accept-Language', 'en-US');
-	г_оЗапрос.setRequestHeader('Client-ID', 'kimne78kx3ncx6brgo4mv6wki5h1ko');
-	г_оЗапрос.setRequestHeader('Content-Type', 'text/plain; charset=UTF-8');
-	if (отправитьЗапрос._мсИдУстройства === void 0) {
-		отправитьЗапрос._мсИдУстройства = document.cookie.match(/(?:^|;[ \t]?)unique_id=([^;]+)/);
-	}
-	if (отправитьЗапрос._мсИдУстройства) {
-		г_оЗапрос.setRequestHeader('X-Device-ID', отправитьЗапрос._мсИдУстройства[1]);
-	}
-	г_оЗапрос.send(создатьТелоЗапросаGql(`query($login: String!) {
-			user(login: $login) {
-				stream {
-					isEncrypted
-				}
-				watchParty {
-					session {
-						state
-					}
-				}
-			}
-		}`, {
-		login: г_сКодКанала
-	}));
+	const запрос = {};
+	г_оЗапрос = запрос;
+	extensionApi.runtime.sendMessage({type: 'checkChannel', channel: г_сКодКанала})
+		.then(ответ => обработатьОтвет(запрос, ответ), () => обработатьОтвет(запрос, null));
 }
 
-function обработатьОтвет({target: оЗапрос}) {
+function обработатьОтвет(запрос, ответ) {
+	if (г_оЗапрос !== запрос) {
+		return;
+	}
 	г_оЗапрос = null;
-	if (оЗапрос.status >= 200 && оЗапрос.status < 300 && ЭтоОбъект(оЗапрос.response)) {
-		const лПеренаправить = г_чПоследняяПроверка === -2;
-		г_чПоследняяПроверка = performance.now();
-		let лТрансляцияЗавершенаИлиЗакодирована = true, лСовместныйПросмотр = false;
-		try {
-			лТрансляцияЗавершенаИлиЗакодирована = оЗапрос.response.data.user.stream.isEncrypted === true;
-			лСовместныйПросмотр = оЗапрос.response.data.user.watchParty.session.state === 'IN_PROGRESS';
-		} catch (_) {}
-		г_лИдетТрансляция = !лТрансляцияЗавершенаИлиЗакодирована && !лСовместныйПросмотр;
-		if (г_лИдетТрансляция && лПеренаправить) {
-			перенаправитьНаНашПроигрыватель(г_сКодКанала);
-		}
-	} else {
+	if (typeof ответ?.canPlay !== 'boolean') {
 		г_чПоследняяПроверка = 0;
+		return;
+	}
+	const лПеренаправить = г_чПоследняяПроверка === -2;
+	г_чПоследняяПроверка = performance.now();
+	г_лИдетТрансляция = ответ.canPlay;
+	if (г_лИдетТрансляция && лПеренаправить) {
+		перенаправитьНаНашПроигрыватель(г_сКодКанала);
 	}
 }
 
@@ -199,7 +162,11 @@ function перенаправитьНаНашПроигрыватель(сКод
 	const сАдресПроигрывателя = ПолучитьАдресНашегоПроигрывателя(сКодКанала);
 	м_Журнал.Окак(`[content.js] Меняю адрес страницы с ${location.href} на ${сАдресПроигрывателя}`);
 	document.documentElement.setAttribute('data-tw5-перенаправление', сАдресПроигрывателя);
-	if (получитьВерсиюБраузера() >= 57 && !этоМобильноеУстройство()) {
+	if (!этоМобильноеУстройство()) {
+		// Chromium adds a history entry when the extension changes the tab URL.
+		if (!extensionApi.runtime.getBrowserInfo) {
+			запретитьАвтоперенаправлениеЭтойСтраницы();
+		}
 		задатьАдресСтраницы(сАдресПроигрывателя, true);
 	} else if (г_сСпособЗаданияАдреса === 'PUSHSTATE') {
 		history.back();
@@ -403,53 +370,6 @@ function вставитьНашуКнопкуВПервыйРаз() {
 	}
 }
 
-function перехватитьФункции() {
-	let _лНеПерехватывать = false;
-	window.addEventListener('tw5-неперехватывать', () => {
-		_лНеПерехватывать = true;
-	});
-	const oTitleDescriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'title');
-	Object.defineProperty(document, 'title', {
-		configurable: oTitleDescriptor.configurable,
-		enumerable: oTitleDescriptor.enumerable,
-		get() {
-			return oTitleDescriptor.get.call(this);
-		},
-		set(title) {
-			if (_лНеПерехватывать) {
-				oTitleDescriptor.set.call(this, title);
-			} else if (this.documentElement.hasAttribute('data-tw5-перенаправление')) {} else {
-				oTitleDescriptor.set.call(this, title);
-				window.dispatchEvent(new CustomEvent('tw5-изменензаголовок'));
-			}
-		}
-	});
-	const fPushState = history.pushState;
-	history.pushState = function(state, title) {
-		if (_лНеПерехватывать) {
-			fPushState.apply(this, arguments);
-		} else if (document.documentElement.hasAttribute('data-tw5-перенаправление')) {} else {
-			const сБыло = location.pathname;
-			fPushState.apply(this, arguments);
-			if (сБыло !== location.pathname) {
-				oTitleDescriptor.set.call(document, 'Twitch');
-				window.dispatchEvent(new CustomEvent('tw5-pushstate'));
-			}
-		}
-	};
-}
-
-function разрешитьРаботуЧата() {
-	const fGetItem = Storage.prototype.getItem;
-	Storage.prototype.getItem = function(сИмя) {
-		let сЗначение = fGetItem.apply(this, arguments);
-		if (сИмя === 'TwitchCache:Layout' && сЗначение) {
-			сЗначение = сЗначение.replace('"isRightColumnClosedByUserAction":true', '"isRightColumnClosedByUserAction":false');
-		}
-		return сЗначение;
-	};
-}
-
 function изменитьСтильЧата() {
 	const узСтиль = document.createElement('link');
 	узСтиль.rel = 'stylesheet';
@@ -491,13 +411,11 @@ function удалитьХвостыСтаройВерсии() {
 		м_Журнал.Окак(`[content.js] Удаляю ${сузУдалить[0].nodeName} старой версии`);
 		сузУдалить[0].remove();
 	}
-	window.dispatchEvent(new CustomEvent('tw5-неперехватывать'));
 }
 
 ДобавитьОбработчикИсключений(() => {
 	м_Журнал.Окак(`[content.js] Запущен ${performance.now().toFixed()}мс ${location.href}`);
 	if (разобратьАдрес(location).сСтраница === 'ЧАТ_КАНАЛА') {
-		вставитьНаСтраницу(разрешитьРаботуЧата);
 		if (window.top !== window) {
 			изменитьСтильЧата();
 			изменитьПоведениеЧата();
@@ -512,7 +430,6 @@ function удалитьХвостыСтаройВерсии() {
 	м_Настройки.Восстановить().then(() => {
 		измененАдресСтраницы('LOAD');
 		window.addEventListener('tw5-pushstate', обработатьPushState);
-		вставитьНаСтраницу(перехватитьФункции);
 		вставитьНашуКнопкуВПервыйРаз();
 	}).catch(м_Отладка.ПойманоИсключение);
 })();

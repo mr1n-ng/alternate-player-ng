@@ -71,10 +71,11 @@ test('chat toggles the Firefox sidebar and preserves container identity', async 
     const panelChanges = []
     const tabs = []
     const button = {dataset: {}, setAttribute() {}}
+    const select = {closest: () => ({}), addEventListener() {}}
     let toggles = 0
     function chatController(storeId) {
         return vm.runInNewContext(source + '\n({НастроитьЧат, ПереключитьЧат})', {
-            browser: {sidebarAction: {
+            extensionApi: {sidebarAction: {
                 async setPanel({tabId, panel}) {
                     panelChanges.push({tabId, panel})
                 },
@@ -85,7 +86,8 @@ test('chat toggles the Firefox sidebar and preserves container identity', async 
             получитьТекущуюВкладку: {чИдВкладки: 5, cХранилищеПеченек: storeId},
             м_Twitch: {ПолучитьАдресПанелиЧата: () => chatUrl},
             ОткрытьАдресВНовойВкладке: url => tabs.push(url),
-            Узел: () => button,
+            Узел: id => id === 'стороначата' ? select : button,
+            м_Настройки: {Получить: () => 'right'},
             Текст: String,
         })
     }
@@ -103,6 +105,83 @@ test('chat toggles the Firefox sidebar and preserves container identity', async 
     assert.equal(toggles, 1)
     assert.deepEqual(tabs, [chatUrl])
     assert.deepEqual(panelChanges, [{tabId: 5, panel: chatUrl}])
+})
+
+test('Chromium docks Twitch chat on either side and leaves unrelated split views alone', async () => {
+    const source = player.slice(player.indexOf('let используетсяБоковойЧат'), player.indexOf('function ЗаписатьТекстВЛокальныйФайл'))
+    const chatUrl = 'https://www.twitch.tv/popout/eslcs/chat?no-mobile-redirect=true'
+    const tab = {id: 5, index: 3, windowId: 7, pinned: false, splitViewId: -1}
+    const created = []
+    const removed = []
+    let peers = []
+    let placement = 'right'
+    let occupied = false
+    const {ПереключитьЧат} = vm.runInNewContext(source + '\n({ПереключитьЧат})', {
+        URL,
+        extensionApi: {tabs: {
+            getCurrent: async () => tab,
+            query: async () => peers,
+            create: async options => created.push({...options}),
+            remove: async id => removed.push(id),
+        }},
+        получитьТекущуюВкладку: {лРазделениеПоддерживается: true},
+        м_Twitch: {ПолучитьАдресПанелиЧата: () => chatUrl},
+        м_Настройки: {Получить: () => placement},
+        м_Уведомление: {ПоказатьЖопу() { occupied = true }},
+        Узел: () => ({}),
+        Текст: String,
+    })
+    await ПереключитьЧат()
+    placement = 'left'
+    await ПереключитьЧат()
+    assert.deepEqual(created.map(({url, splitWithTabId, index}) => [url, splitWithTabId, index]), [
+        [chatUrl, tab.id, 4], [chatUrl, tab.id, 3],
+    ])
+    tab.splitViewId = 12
+    peers = [tab, {id: 6, url: 'https://example.invalid/'}]
+    await ПереключитьЧат()
+    assert.equal(occupied, true)
+    assert.deepEqual(removed, [])
+    peers = [tab, {id: 6, url: chatUrl}]
+    await ПереключитьЧат()
+    assert.deepEqual(removed, [6])
+})
+
+test('Chromium resolves the cookie store from the player tab ID', async () => {
+    const source = player.slice(player.indexOf('async function получитьТекущуюВкладку()'), player.indexOf('const TWITCH_COOKIE_URL'))
+    const readTab = vm.runInNewContext(source + '\nполучитьТекущуюВкладку', {
+        extensionApi: {
+            tabs: {getCurrent: async () => ({id: 12, splitViewId: -1}), createSplit() {}},
+            cookies: {getAllCookieStores: async () => [
+                {id: 'normal', tabIds: [9]}, {id: 'private', tabIds: [12]},
+            ]},
+        },
+    })
+    await readTab()
+    assert.equal(readTab.cХранилищеПеченек, 'private')
+    assert.equal(readTab.лРазделениеПоддерживается, true)
+})
+
+test('background channel lookup returns playback status through a fixed Twitch endpoint', async () => {
+    let handler
+    let requested
+    let encrypted = false
+    vm.runInNewContext(readExtension('background.js', 'utf8'), {
+        URL, AbortSignal,
+        chrome: {runtime: {onMessage: {addListener(listener) { handler = listener }}}},
+        async fetch(url, options) {
+            requested = {url, credentials: options.credentials, channel: JSON.parse(options.body).variables.login}
+            return {ok: true, json: async () => ({data: {user: {stream: {isEncrypted: encrypted}}}})}
+        },
+    })
+    const sender = {frameId: 0, tab: {id: 1}, url: 'https://www.twitch.tv/eslcs'}
+    const check = () => new Promise(resolve => {
+        assert.equal(handler({type: 'checkChannel', channel: 'eslcs'}, sender, resolve), true)
+    })
+    assert.equal((await check()).canPlay, true)
+    assert.deepEqual(requested, {url: 'https://gql.twitch.tv/gql', credentials: 'omit', channel: 'eslcs'})
+    encrypted = true
+    assert.equal((await check()).canPlay, false)
 })
 
 test('navigating away from a player tab clears its chat only', async () => {
