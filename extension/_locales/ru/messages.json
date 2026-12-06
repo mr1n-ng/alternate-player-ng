@@ -1,7 +1,7 @@
 {
 	"M0001":
 	{
-		"message": "Альтернативный проигрыватель прямых трансляций для сайта Twitch.tv.",
+		"message": "Продолжение, судя по всему, заброшенного проигрывателя Twitch от CoolCmd. Исправления fMP4/HEVC, боковой чат и диагностика.",
 		"description": "Краткое описание расширения. Копия этой строки есть в AMO и Windows Store."
 	},
 	"M0010":
@@ -216,7 +216,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		}
 	},
@@ -227,7 +227,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			},
 			"ADDRESS":
 			{
@@ -254,7 +254,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		}
 	},
@@ -265,7 +265,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		}
 	},
@@ -380,12 +380,12 @@
 	},
 	"F0530":
 	{
-		"message": "Поддержать разработчика расширения",
+		"message": "Поддержать автора оригинала CoolCmd",
 		"description": "Копия F1000."
 	},
 	"A0531":
 	{
-		"message": "Если вам понравилось расширение Alternate Player for Twitch.tv, то вы можете отблагодарить разработчика, пожертвовав ему немного денег. Это также послужит отличной мотивацией не забрасывать разработку расширения."
+		"message": "Открыть страницу пожертвований Александра Чопорова (CoolCmd), автора оригинального Alternate Player for Twitch.tv."
 	},
 	"A0532":
 	{
@@ -905,7 +905,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		}
 	},
@@ -937,7 +937,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		}
 	},
@@ -948,7 +948,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		},
 		"description": "Заголовок формы для отправки отзыва."
@@ -968,7 +968,7 @@
 		{
 			"SUBJECT":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		}
 	},
@@ -996,7 +996,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Alternate Player for Twitch.tv NG"
 			}
 		},
 		"description": "Заголовок формы для отправки отчета об ошибке."
@@ -1050,7 +1050,7 @@
 	},
 	"F1000":
 	{
-		"message": "<p><svg><use href='#svg-donate'/></svg>Расширение браузера $FULL_EXTENSION_NAME$ создано независимым разработчиком $EXTENSION_AUTHOR$ в своё свободное время, которого ушло на удивление много. Расширение бесплатно. Если оно вам понравилось, то вы можете отблагодарить разработчика, пожертвовав ему немного денег. Это также послужит отличной мотивацией не забрасывать разработку расширения.</p><p>Для того чтобы сделать пожертвование, перейдите по <a href='https://coolcmd.github.io/tw5/donate.html'>этой ссылке</a>.</p>",
+		"message": "<p><svg><use href='#svg-donate'/></svg>$EXTENSION_AUTHOR$ создал <a href='https://addons.mozilla.org/en-US/firefox/addon/twitch_5/' target='_blank' rel='noopener noreferrer'>$FULL_EXTENSION_NAME$</a>. NG продолжает его работу, поскольку оригинал, судя по всему, больше не поддерживается.</p><p><a href='https://coolcmd.github.io/tw5/donate.html' target='_blank' rel='noopener noreferrer'>Поддержать CoolCmd</a> · <a href='https://coolcmd.github.io/' target='_blank' rel='noopener noreferrer'>Сайт CoolCmd</a></p>",
 		"placeholders":
 		{
 			"FULL_EXTENSION_NAME":
@@ -1066,7 +1066,7 @@
 	},
 	"J1003":
 	{
-		"message": "Поддержи развитие расширения!",
+		"message": "Поддержите автора оригинала",
 		"description": "Заголовок новости."
 	},
 	"J1010":
@@ -1369,7 +1369,7 @@
 	},
 	"F1570":
 	{
-		"message": "<p>Нажмите кнопку чата или клавишу C, чтобы открыть чат Twitch в новой вкладке.</p>",
+		"message": "<p>Нажмите кнопку чата или клавишу C, чтобы открыть или закрыть чат Twitch в боковой панели Firefox. В контейнерах Firefox чат открывается во вкладке того же контейнера.</p>",
 		"description": "Часть справки."
 	},
 	"F1571":
@@ -1417,7 +1417,7 @@
 		"message": "Перезагрузить проигрыватель"
 	},
 	"R0004": {
-		"message": "Открыть чат Twitch в новой вкладке (C)"
+		"message": "Открыть или закрыть чат Twitch в боковой панели (C)"
 	},
 	"R0005": {
 		"message": "Формат или кодек этой трансляции не поддерживается альтернативным проигрывателем."
@@ -1426,6 +1426,18 @@
 		"message": "Откройте альтернативный проигрыватель со страницы канала Twitch."
 	},
 	"R0007": {
-		"message": "<p>Добавлена поддержка fMP4 и HEVC для совместимых трансляций. Защищённые трансляции можно открыть на Twitch. Диагностика сохраняется локально, а чат открывается в отдельной вкладке Twitch.</p>"
+		"message": "<p>Добавлена поддержка незашифрованного fMP4 и совместимых трансляций HEVC, для которых раньше ошибочно показывалось предупреждение о шифровании. Защищённые трансляции можно открыть на Twitch. Диагностика сохраняется локально.</p>"
+	},
+	"R0008": {
+		"message": "Откройте канал Twitch в Alternate Player for Twitch.tv NG, чтобы увидеть его чат здесь."
+	},
+	"R0010": {
+		"message": "Открыть чат Twitch во вкладке (C)"
+	},
+	"R0011": {
+		"message": "Чат Twitch · Alternate Player NG"
+	},
+	"R0012": {
+		"message": "<p>Расширение переименовано в Alternate Player for Twitch.tv NG и продолжает работу CoolCmd, чей оригинал, судя по всему, больше не поддерживается. Чат Twitch снова открывается в боковой панели Firefox.</p>"
 	}
 }

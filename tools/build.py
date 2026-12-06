@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 root = Path(__file__).resolve().parents[1]
 source = root / "extension"
 manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-artifact = root / "dist" / f"alternate-player-{manifest['version']}.xpi"
+artifact = root / "dist" / f"alternate-player-ng-{manifest['version']}.xpi"
 artifact.parent.mkdir(exist_ok=True)
 with ZipFile(artifact, "w") as archive:
     for path in sorted(source.rglob("*")):

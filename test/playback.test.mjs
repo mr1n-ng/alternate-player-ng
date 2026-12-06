@@ -65,6 +65,70 @@ test('local diagnostics export includes only the build and media status', () => 
     assert.deepEqual(contents, { version: '2026.12.6', failure: null, mediaErrorCode: 3, mediaReadyState: 2 })
 })
 
+test('chat toggles the Firefox sidebar and preserves container identity', async () => {
+    const source = player.slice(player.indexOf('let используетсяБоковойЧат'), player.indexOf('function ЗаписатьТекстВЛокальныйФайл'))
+    const chatUrl = 'https://www.twitch.tv/popout/eslcs/chat?no-mobile-redirect=true'
+    const panelChanges = []
+    const tabs = []
+    const button = {dataset: {}, setAttribute() {}}
+    let toggles = 0
+    function chatController(storeId) {
+        return vm.runInNewContext(source + '\n({НастроитьЧат, ПереключитьЧат})', {
+            browser: {sidebarAction: {
+                async setPanel({tabId, panel}) {
+                    panelChanges.push({tabId, panel})
+                },
+                async toggle() {
+                    toggles++
+                },
+            }},
+            получитьТекущуюВкладку: {чИдВкладки: 5, cХранилищеПеченек: storeId},
+            м_Twitch: {ПолучитьАдресПанелиЧата: () => chatUrl},
+            ОткрытьАдресВНовойВкладке: url => tabs.push(url),
+            Узел: () => button,
+            Текст: String,
+        })
+    }
+
+    const playerTab = chatController('firefox-default')
+    await playerTab.НастроитьЧат()
+    playerTab.ПереключитьЧат()
+    assert.equal(toggles, 1)
+    assert.deepEqual(tabs, [])
+    assert.deepEqual(panelChanges, [{tabId: 5, panel: chatUrl}])
+
+    const containerTab = chatController('firefox-container-2')
+    await containerTab.НастроитьЧат()
+    containerTab.ПереключитьЧат()
+    assert.equal(toggles, 1)
+    assert.deepEqual(tabs, [chatUrl])
+    assert.deepEqual(panelChanges, [{tabId: 5, panel: chatUrl}])
+})
+
+test('navigating away from a player tab clears its chat only', async () => {
+    const changes = []
+    let onUpdated
+    vm.runInNewContext(readExtension('background.js', 'utf8'), {
+        browser: {
+            runtime: {onMessage: {addListener() {}}},
+            tabs: {onUpdated: {addListener(listener) { onUpdated = listener }}},
+            sidebarAction: {
+                async getPanel({tabId}) {
+                    return tabId === 8 ? 'https://www.twitch.tv/popout/eslcs/chat' : 'moz-extension://example/sidebar.html'
+                },
+                async setPanel({tabId, panel}) {
+                    changes.push({tabId, panel})
+                },
+            },
+        },
+    })
+    await onUpdated(8, {status: 'complete'})
+    await onUpdated(3, {status: 'loading'})
+    assert.deepEqual(changes, [])
+    await onUpdated(8, {status: 'loading'})
+    assert.deepEqual(changes, [{tabId: 8, panel: null}])
+})
+
 test('worker remuxes H.264 MPEG-TS and clear H.264 and HEVC fMP4', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'alternate-player-media-'))
     const cases = [

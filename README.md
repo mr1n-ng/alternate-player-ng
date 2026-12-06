@@ -1,6 +1,18 @@
-# Alternate Player for Twitch
+# Alternate Player for Twitch.tv NG
 
-Firefox community build based on Alternate Player for Twitch.tv 2026.6.21 by Alexander Choporov (CoolCmd). The original BSD 3-Clause license and asset attributions are included in [extension/LICENSE](extension/LICENSE). The fMP4 and HEVC demuxing code is based on the playback patch by Alagesia. [ATP-Twitch playback commit](https://github.com/Alagesia/ATP-Twitch/commit/5a0410ab20ec5edba226eafcbce0d5039ccaa1a8)
+Alternate Player for Twitch.tv NG is a community continuation of Alexander Choporov’s (CoolCmd) Firefox add-on. The original appears unmaintained. Its latest listed release is 2026.6.21, published June 21, 2026. [Original add-on and release history](https://addons.mozilla.org/en-US/firefox/addon/twitch_5/versions/)
+
+## What NG fixes
+
+- Plays unencrypted fMP4 streams that the original could mislabel as encrypted. HEVC is available when supported by Firefox and the device. H.264 remains available when Twitch offers it, and protected streams can open in Twitch.
+- Docks Twitch’s own chat beside the video in Firefox. Use the chat button or press **C** to toggle it. Firefox container tabs open chat in the same container to preserve the Twitch login.
+- Removes legacy crash-report uploads and keeps basic diagnostics local. The player also narrows host permissions and copies ordinary Twitch channel links.
+
+## Credit and support
+
+CoolCmd created the original player. The existing donation link still goes to his donation page. [Donate to CoolCmd](https://coolcmd.github.io/tw5/donate.html) · [CoolCmd’s website](https://coolcmd.github.io/) · [Original privacy policy](https://coolcmd.github.io/privacy.html)
+
+The original BSD 3-Clause license and asset attributions are included in [extension/LICENSE](extension/LICENSE). The fMP4 and HEVC demuxing code is based on the playback patch by Alagesia. [ATP-Twitch playback commit](https://github.com/Alagesia/ATP-Twitch/commit/5a0410ab20ec5edba226eafcbce0d5039ccaa1a8)
 
 ## Try the build
 
@@ -8,9 +20,7 @@ Use Firefox 140 or newer. In `about:debugging#/runtime/this-firefox`, select **L
 
 ## Playback and privacy
 
-The player handles H.264/AAC in MPEG-TS and fMP4. It offers HEVC when Firefox reports platform support and can fall back to eligible H.264 variants. The error screen links to Twitch for protected streams and unsupported formats. The chat button opens Twitch’s own popout in a new tab. Channel follow and notification changes are available on Twitch.
-
-The extension reads named Twitch cookies from the player tab’s cookie store for signed-in playback. Twitch receives playback requests and viewing or ad events. Cookie values, playlists, signed URLs, and video data are excluded from the local diagnostics export. The export contains the build version, a failure code, and media state.
+Channel follow and notification changes are available on Twitch. The extension reads named Twitch cookies from the player tab’s cookie store for signed-in playback. Twitch receives playback requests and viewing or ad events. Cookie values, playlists, signed URLs, and video data are excluded from the local diagnostics export. The export contains the build version, a failure code, and media state.
 
 ## Build and test
 
