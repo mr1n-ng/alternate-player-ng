@@ -81,6 +81,9 @@ public final class AudioPlaybackService extends Service {
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",command(STOP,2)).build())
             .setStyle(new Notification.MediaStyle().setMediaSession(media.getSessionToken()).setShowActionsInCompactView(0,1)).build();
     }
+    // Android exempts active MediaSession MediaStyle notifications from POST_NOTIFICATIONS.
+    // https://developer.android.com/develop/ui/views/notifications/notification-permission#exemptions
+    @android.annotation.SuppressLint("NotificationPermission")
     private void update(){
         if(player==null||!active)return;boolean playing=player.getPlayWhenReady();
         int state=player.getPlaybackState()==Player.STATE_BUFFERING?PlaybackState.STATE_BUFFERING:playing?PlaybackState.STATE_PLAYING:PlaybackState.STATE_PAUSED;
