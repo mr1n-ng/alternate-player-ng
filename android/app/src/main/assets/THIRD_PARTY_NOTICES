@@ -1,0 +1,5 @@
+AndroidX Media3 (ExoPlayer, HLS and UI)
+Copyright The Android Open Source Project
+Apache License, Version 2.0 (see Apache-2.0.txt)
+https://github.com/androidx/media
+AndroidX libraries brought in transitively also use Apache License, Version 2.0.

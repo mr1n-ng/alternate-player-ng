@@ -1,7 +1,7 @@
 {
 	"M0001":
 	{
-		"message": "Continues CoolCmd’s apparently unmaintained Twitch player with fMP4/HEVC fixes, docked chat, and local diagnostics.",
+		"message": "Open-source Twitch live player with fMP4/HEVC support, docked chat, and local diagnostics.",
 		"description": "Краткое описание расширения. Копия этой строки есть в AMO и Windows Store."
 	},
 	"M0010":
@@ -372,20 +372,11 @@
 	"F0528":
 	{
 		"message": "Contact the extension developer",
-		"description": "Пункт меню. Копия F1510, F1067, description_xx.txt, donate_xx.html."
+		"description": "Пункт меню."
 	},
 	"A0529":
 	{
 		"message": "Found a bug in the Alternate Player for Twitch.tv extension? Have any ideas on how to improve it? Send a message to the extension developer."
-	},
-	"F0530":
-	{
-		"message": "Support CoolCmd, the original developer",
-		"description": "Копия F1000."
-	},
-	"A0531":
-	{
-		"message": "Open the donation page for Alexander Choporov (CoolCmd), who created the original Alternate Player for Twitch.tv."
 	},
 	"A0532":
 	{
@@ -1032,7 +1023,7 @@
 	},
 	"F0723":
 	{
-		"message": "In case of incorrect or missing English translation, please write the correct variant below. You can also <a href='https://coolcmd.github.io/tw5/translate.html' target='_blank' rel='noopener noreferrer'>do it yourself</a>, without the help of extension developer."
+		"message": "For incorrect or missing English translations, submit a correction through the NG GitHub repository."
 	},
 	"F0729":
 	{
@@ -1048,18 +1039,7 @@
 	},
 	"F1000":
 	{
-		"message": "<p><svg><use href='#svg-donate'/></svg>$EXTENSION_AUTHOR$ created <a href='https://addons.mozilla.org/en-US/firefox/addon/twitch_5/' target='_blank' rel='noopener noreferrer'>$FULL_EXTENSION_NAME$</a>. NG continues his work now that the original appears unmaintained.</p><p><a href='https://coolcmd.github.io/tw5/donate.html' target='_blank' rel='noopener noreferrer'>Donate to CoolCmd</a> · <a href='https://coolcmd.github.io/' target='_blank' rel='noopener noreferrer'>CoolCmd’s website</a></p>",
-		"placeholders":
-		{
-			"FULL_EXTENSION_NAME":
-			{
-				"content": "Alternate Player for Twitch.tv"
-			},
-			"EXTENSION_AUTHOR":
-			{
-				"content": "Alexander Choporov (CoolCmd)"
-			}
-		}
+		"message": "<p>Alternate Player for Twitch.tv NG is an independently maintained open-source project. <a href='https://github.com/mr1n-ng/alternate-player-ng' target='_blank' rel='noopener noreferrer'>Project repository and support</a>.</p>"
 	},
 	"J1003":
 	{
@@ -1151,7 +1131,7 @@
 	},
 	"F1042":
 	{
-		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Alternate Player for Twitch.tv</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>new address</a>.</p>",
+		"message": "<p>The original extension was renamed from <cite>Twitch 5</cite> to <cite>Alternate Player for Twitch.tv</cite>.</p>",
 		"description": "Новость."
 	},
 	"F1043":
@@ -1171,7 +1151,7 @@
 	},
 	"F1049":
 	{
-		"message": "<p>Added a full-featured chat, which is identical to the popout chat on the Twitch.tv website.</p><p>Now in chat (for example, attached to the bottom or top side of the window) there is room for much more <a href='https://coolcmd.github.io/img/tw5/messages.png' target='_blank' rel='noopener noreferrer'>messages</a> and <a href='https://coolcmd.github.io/img/tw5/emotes.png' target='_blank' rel='noopener noreferrer'>emotes</a>. This optimization is compatible with current versions of BetterTTV and FrankerFaceZ browser extensions.</p><p>Added “Incognito” player color theme. Added setting to select a chat version.</p>",
+		"message": "<p>Added chat similar to the Twitch popout chat, optimized for messages and emotes.</p><p>Added the Incognito player color theme and chat version selection.</p>",
 		"description": "Новость."
 	},
 	"J1055":
@@ -1424,8 +1404,9 @@
 	"R0011": {
 		"message": "Twitch Chat · Alternate Player NG"
 	},
-	"R0012": {
-		"message": "<p>Renamed to Alternate Player for Twitch.tv NG to continue CoolCmd’s original add-on, which appears unmaintained. Twitch chat is docked again in the Firefox sidebar.</p>"
+	"R0012":
+	{
+		"message": "<p>Renamed to Alternate Player for Twitch.tv NG. Twitch chat is docked again in the Firefox sidebar.</p>"
 	},
 	"R0013": {
 		"message": "Chat position"
