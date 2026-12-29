@@ -22,6 +22,9 @@ public final class AudioPlaybackService extends Service {
     private ExoPlayer player;
     private MediaSession media;
     private String channel="";
+    private final java.util.concurrent.ExecutorService resolver=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
+    private int generation;
     static volatile boolean active;
     static volatile String activeChannel="";
     @Override public void onCreate(){
@@ -40,11 +43,19 @@ public final class AudioPlaybackService extends Service {
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(TOGGLE.equals(intent.getAction())){if(player!=null){if(player.getPlayWhenReady())player.pause();else player.play();}return START_NOT_STICKY;}
         if(!START.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        Uri source=intent.getData();
         try{channel=ChannelInput.parse(intent.getStringExtra("channel"));}catch(Exception e){stopSelf();return START_NOT_STICKY;}
-        if(source==null||!"https".equals(source.getScheme())||!"usher.ttvnw.net".equals(source.getHost())){stopSelf();return START_NOT_STICKY;}
         startForeground(ID,notification(false));activeChannel=channel;active=true;
-        if(player!=null)player.release();
+        if(player!=null){player.release();player=null;}
+        int request=++generation;String name=channel;
+        android.content.SharedPreferences prefs=getSharedPreferences("settings",MODE_PRIVATE);
+        String device=prefs.getString("device","");boolean hevc=prefs.getBoolean("hevc",false);
+        resolver.execute(()->{try{
+            Uri source=TwitchStream.resolve(name,device,hevc);
+            main.post(()->{if(generation==request&&active)play(source);});
+        }catch(Exception e){main.post(()->{if(generation==request)stopSelf();});}});
+        return START_NOT_STICKY;
+    }
+    private void play(Uri source){
         androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF);
         player=new ExoPlayer.Builder(this).build();player.setAudioAttributes(AudioAttributes.DEFAULT,true);player.setHandleAudioBecomingNoisy(true);player.setWakeMode(C.WAKE_MODE_LOCAL);
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true).build());
@@ -57,7 +68,7 @@ public final class AudioPlaybackService extends Service {
         media.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,channel).putString(MediaMetadata.METADATA_KEY_ARTIST,"Alternate Player NG").build());
         DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent("AlternatePlayerNG-Android/0.3").setConnectTimeoutMs(15000).setReadTimeoutMs(15000);
         player.setMediaSource(new HlsMediaSource.Factory(http).createMediaSource(new MediaItem.Builder().setUri(source).setMimeType(MimeTypes.APPLICATION_M3U8).build()));
-        player.prepare();player.play();update();return START_NOT_STICKY;
+        player.prepare();player.play();update();
     }
     private PendingIntent command(String action,int request){return PendingIntent.getService(this,request,new Intent(this,AudioPlaybackService.class).setAction(action),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
     private Notification notification(boolean playing){
@@ -76,7 +87,7 @@ public final class AudioPlaybackService extends Service {
         media.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP).setState(state,PlaybackState.PLAYBACK_POSITION_UNKNOWN,playing?1:0).build());
         getSystemService(NotificationManager.class).notify(ID,notification(playing));
     }
-    @Override public void onTaskRemoved(Intent rootIntent){if(player==null||!player.getPlayWhenReady())stopSelf();super.onTaskRemoved(rootIntent);}
+    @Override public void onTaskRemoved(Intent rootIntent){if(player!=null&&!player.getPlayWhenReady())stopSelf();super.onTaskRemoved(rootIntent);}
     @Override public IBinder onBind(Intent intent){return null;}
-    @Override public void onDestroy(){active=false;activeChannel="";if(player!=null){player.release();player=null;}media.setActive(false);media.release();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){generation++;resolver.shutdownNow();main.removeCallbacksAndMessages(null);active=false;activeChannel="";if(player!=null){player.release();player=null;}media.setActive(false);media.release();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

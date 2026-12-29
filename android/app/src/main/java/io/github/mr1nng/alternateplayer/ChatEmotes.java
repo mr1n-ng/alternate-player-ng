@@ -32,8 +32,8 @@ final class ChatEmotes implements AutoCloseable {
             try{JSONObject j=new JSONObject(fetch("https://api.betterttv.net/3/cached/users/twitch/"+id));bttv(j.optJSONArray("channelEmotes"),map);bttv(j.optJSONArray("sharedEmotes"),map);}catch(Exception ignored){}
             try{ffz(new JSONObject(fetch("https://api.frankerfacez.com/v1/set/global")),map);}catch(Exception ignored){}
             try{ffz(new JSONObject(fetch("https://api.frankerfacez.com/v1/room/id/"+id)),map);}catch(Exception ignored){}
-            try{seven(new JSONObject(fetch("https://7tv.app/v3/emote-sets/global")),map);}catch(Exception ignored){}
-            try{JSONObject j=new JSONObject(fetch("https://7tv.app/v3/users/twitch/"+id));seven(j.optJSONObject("emote_set"),map);}catch(Exception ignored){}
+            try{seven(new JSONObject(fetch("https://api.7tv.app/v3/emote-sets/global")),map);}catch(Exception ignored){}
+            try{JSONObject j=new JSONObject(fetch("https://api.7tv.app/v3/users/twitch/"+id));seven(j.optJSONObject("emote_set"),map);}catch(Exception ignored){}
             if(gen==generation)external=Collections.unmodifiableMap(map);
         });
     }

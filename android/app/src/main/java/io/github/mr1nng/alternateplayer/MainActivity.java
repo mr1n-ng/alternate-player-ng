@@ -622,7 +622,7 @@ public final class MainActivity extends Activity {
         if(player==null||resolvedUri==null||channel.isEmpty()){Toast.makeText(this,"Open a live stream first",Toast.LENGTH_SHORT).show();return;}
         new AlertDialog.Builder(this).setTitle("Listen in background").setMessage("Switch to audio-only playback with an Android media notification. Tap the notification to return to video.")
             .setPositiveButton("Start",(d,w)->{
-                try {Intent intent=new Intent(this,AudioPlaybackService.class).setAction(AudioPlaybackService.START).setData(resolvedUri).putExtra("channel",channel);
+                try {Intent intent=new Intent(this,AudioPlaybackService.class).setAction(AudioPlaybackService.START).putExtra("channel",channel);
                     startForegroundService(intent);backgroundHandOff=true;releasePlayer();status.setText("Background audio · "+channel);details.setText("Tap Watch or the media notification to return to video.");
                     input.setText(channel);updateMini();
                 }catch(Exception e){Toast.makeText(this,"Background audio unavailable",Toast.LENGTH_LONG).show();}
