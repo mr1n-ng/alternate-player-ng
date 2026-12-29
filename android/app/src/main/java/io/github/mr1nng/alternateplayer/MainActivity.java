@@ -53,7 +53,7 @@ import java.util.concurrent.Future;
 
 @UnstableApi
 public final class MainActivity extends Activity {
-    private static final int BG = 0xff101119, PANEL = 0xff1d1e2b, INK = 0xfff5f3ff, MUTED = 0xffb5b4c5, ACCENT = 0xffb59bff;
+    private static final int BG = 0xff101619, PANEL = 0xff202b30, INK = 0xffeff5f5, MUTED = 0xffa4b7b9, ACCENT = 0xff67e8cc;
     private static final String[] BUFFER_LABELS = {"Low latency", "Balanced", "Stable"};
     private final ExecutorService resolver = Executors.newSingleThreadExecutor();
     private Future<?> pending;
@@ -69,6 +69,31 @@ public final class MainActivity extends Activity {
     private TextView status, details;
     private Button expand, chatButton;
     private WebView chat;
+    private TwitchAccount account;
+    private BrowsePanel browse;
+    private LinearLayout navigation, nativeChat, messages, watchHeader;
+    private ScrollView messageScroll;
+    private EditText chatInput;
+    private TextView chatStatus;
+    private Button sendChat, accountButton;
+    private TwitchChat irc;
+    private String screen = "Watch";
+    private final ExecutorService authWorker = Executors.newSingleThreadExecutor();
+    private final ExecutorService chatSender = Executors.newSingleThreadExecutor();
+    private final android.os.Handler authTimer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile int authGeneration;
+    private AlertDialog loginDialog;
+    private boolean loginPending;
+    private final Runnable validation = new Runnable() {
+        public void run() {
+            if (isDestroyed()) return;
+            if (account.current() != null) authWorker.execute(() -> {
+                try { account.validate(); } catch (Exception ignored) {}
+                runOnUiThread(() -> { if (!isDestroyed()) {updateAccount(); if(account.current()==null&&irc!=null){disconnectChat();if(chatOpen&&screen.equals("Watch"))loadChat();}} });
+            });
+            authTimer.postDelayed(this, 3600000);
+        }
+    };
     private boolean chatOpen, full, pip, foreground, resumeOnStart, failed;
     private boolean hevc;
     private int bufferMode;
@@ -87,13 +112,16 @@ public final class MainActivity extends Activity {
         bufferMode = Math.max(0, Math.min(2, prefs.getInt("buffer", 1)));
         hevc = prefs.getBoolean("hevc", false);
         for (String item : prefs.getString("recent", "").split(",")) if (!item.isEmpty()) recent.add(item);
+        account = new TwitchAccount(this);
         buildUi();
+        authTimer.post(validation);
         if (state != null) {
             input.setText(state.getString("input", ""));
             String restored = state.getString("channel", "");
             if (!restored.isEmpty()) openChannel(restored);
         } else if (!handleIntent(getIntent())) {
             input.setText(prefs.getString("lastChannel", ""));
+            if (account.current() != null) navigate("Discover");
         }
     }
 
@@ -124,7 +152,7 @@ public final class MainActivity extends Activity {
         LinearLayout titleRow = row();
         TextView title = text("Alternate Player NG", 19, INK); title.setTypeface(null, Typeface.BOLD);
         titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        titleRow.addView(button("Recent", this::showRecent));
+        accountButton = button("Sign in", this::showAccount); titleRow.addView(accountButton);
         titleRow.addView(button("Settings", this::showSettings));
         header.addView(titleRow);
         LinearLayout entry = row();
@@ -136,11 +164,11 @@ public final class MainActivity extends Activity {
         input.setOnEditorActionListener((t, id, event) -> { if (id == EditorInfo.IME_ACTION_GO) { openChannel(input.getText().toString()); return true; } return false; });
         entry.addView(input, new LinearLayout.LayoutParams(0, dp(52), 1));
         entry.addView(button("Watch", () -> openChannel(input.getText().toString())));
-        header.addView(entry);
+        watchHeader = column(); watchHeader.addView(entry);
         status = text("Enter a channel to watch live.", 15, ACCENT);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         details = text("", 12, MUTED);
-        header.addView(status); header.addView(details);
+        watchHeader.addView(status); watchHeader.addView(details); header.addView(watchHeader);
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         content = new LinearLayout(this);
@@ -163,7 +191,8 @@ public final class MainActivity extends Activity {
         TextView chatLabel = text("Twitch chat", 14, INK);
         chatLabel.setPadding(dp(12),0,0,0);
         chatHeader.addView(chatLabel,new LinearLayout.LayoutParams(0,-2,1));
-        chatHeader.addView(button("Browser", this::openChatBrowser));
+        chatHeader.addView(button("Account", this::showAccount));
+        chatHeader.addView(button("Reconnect", () -> { disconnectChat(); loadChat(); }));
         chatPanel.addView(chatHeader);
         chat = new WebView(this);
         WebSettings settings = chat.getSettings();
@@ -183,6 +212,21 @@ public final class MainActivity extends Activity {
             }
         });
         chatPanel.addView(chat, new LinearLayout.LayoutParams(-1, 0, 1));
+        nativeChat = column();
+        chatStatus = text("Sign in to chat", 12, ACCENT); chatStatus.setPadding(dp(10),dp(4),dp(10),dp(4));
+        nativeChat.addView(chatStatus);
+        messageScroll = new ScrollView(this); messages = column();
+        messages.setPadding(dp(10),0,dp(10),0);
+        messageScroll.addView(messages); nativeChat.addView(messageScroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout composer = row(); chatInput = new EditText(this);
+        chatInput.setSingleLine(true); chatInput.setHint("Send a message");chatInput.setTextColor(INK);
+        chatInput.setTextSize(15);chatInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(450)});
+        chatInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        chatInput.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
+        composer.addView(chatInput,new LinearLayout.LayoutParams(0,dp(52),1));
+        sendChat=button("Send",this::sendMessage);sendChat.setEnabled(false);composer.addView(sendChat);
+        nativeChat.addView(composer);chatPanel.addView(nativeChat,new LinearLayout.LayoutParams(-1,0,1));
+        nativeChat.setVisibility(View.GONE);
 
         actions = new HorizontalScrollView(this);
         actions.setHorizontalScrollBarEnabled(false);
@@ -193,11 +237,20 @@ public final class MainActivity extends Activity {
         chatButton = button("Chat", this::toggleChat); tools.addView(chatButton);
         addAction(tools, "PiP", this::enterPip);
         addAction(tools, "Retry", this::retry);
+        addAction(tools, "Recent", this::showRecent);
         addAction(tools, "Share", this::shareChannel);
         addAction(tools, "Open Twitch", this::openTwitch);
         actions.addView(tools);
         root.addView(actions, new LinearLayout.LayoutParams(-1, -2));
-        layoutContent();
+        browse = new BrowsePanel(this, account, this::openChannel, this::showAccount);
+        root.addView(browse.view, 1, new LinearLayout.LayoutParams(-1,0,1));
+        browse.view.setVisibility(View.GONE);
+        navigation = row(); navigation.setBackgroundColor(PANEL);
+        for(String name : new String[]{"Discover","Following","Watch"}) {
+            Button nav=button(name,()->navigate(name)); navigation.addView(nav,new LinearLayout.LayoutParams(0,dp(56),1));
+        }
+        root.addView(navigation);
+        updateAccount(); layoutContent();
     }
 
     private void layoutContent() {
@@ -219,7 +272,14 @@ public final class MainActivity extends Activity {
         expand.setText(full ? "Exit full screen" : "Full screen");
         chatButton.setText(chatOpen ? "Hide chat" : "Chat");
         playerView.setUseController(!pip);
-        if (showChat) { chat.onResume(); loadChat(); } else chat.onPause();
+        boolean watching = screen.equals("Watch") || full || pip;
+        navigation.setVisibility(full||pip?View.GONE:View.VISIBLE);
+        content.setVisibility(watching?View.VISIBLE:View.GONE);
+        actions.setVisibility(watching&&!full&&!pip?View.VISIBLE:View.GONE);
+        browse.view.setVisibility(watching?View.GONE:View.VISIBLE);
+        watchHeader.setVisibility(watching?View.VISIBLE:View.GONE);
+        for(int i=0;i<navigation.getChildCount();i++){Button b=(Button)navigation.getChildAt(i);b.setTextColor(b.getText().toString().equals(screen)?ACCENT:MUTED);}
+        if (showChat && watching) { chat.onResume(); loadChat(); } else { chat.onPause(); disconnectChat(); }
         root.requestApplyInsets();
     }
 
@@ -246,8 +306,9 @@ public final class MainActivity extends Activity {
         input.setText(next);
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(), 0);
         input.clearFocus();
-        channel = next;
+        disconnectChat(); channel = next;
         chatChannel = "";
+        screen="Watch"; layoutContent();
         remember(next);
         if (chatOpen) loadChat();
         startPlayback();
@@ -383,10 +444,85 @@ public final class MainActivity extends Activity {
         chatOpen = !chatOpen; layoutContent();
     }
     private void loadChat() {
-        if (channel.isEmpty() || channel.equals(chatChannel)) return;
-        chatChannel = channel;
-        chat.loadUrl("https://www.twitch.tv/popout/" + channel + "/chat?no-mobile-redirect=true");
+        if (channel.isEmpty()) return;
+        TwitchAccount.Session session=account.current();
+        nativeChat.setVisibility(session==null?View.GONE:View.VISIBLE);
+        chat.setVisibility(session==null?View.VISIBLE:View.GONE);
+        if(session==null) {
+            disconnectChat();
+            if(!channel.equals(chatChannel)){chatChannel=channel;chat.loadUrl("https://www.twitch.tv/popout/"+channel+"/chat?no-mobile-redirect=true");}
+            return;
+        }
+        if(irc!=null)return;
+        chat.stopLoading();chat.loadUrl("about:blank");chatChannel="";
+        messages.removeAllViews(); chatStatus.setText("Connecting as "+session.login+"…");sendChat.setEnabled(false);
+        final TwitchChat[] reference=new TwitchChat[1];
+        reference[0]=new TwitchChat(session,channel,new TwitchChat.Listener(){
+            public void status(String s,boolean ready){runOnUiThread(()->{if(irc!=reference[0]||isDestroyed())return;chatStatus.setText(s);sendChat.setEnabled(ready);});}
+            public void message(String name,String value){runOnUiThread(()->{if(irc!=reference[0]||isDestroyed())return;TextView line=text(name+"  "+value,14,INK);line.setPadding(0,dp(3),0,dp(3));messages.addView(line);if(messages.getChildCount()>150)messages.removeViewAt(0);messageScroll.post(()->messageScroll.fullScroll(View.FOCUS_DOWN));});}
+        });
+        irc=reference[0];irc.start();
     }
+    private void disconnectChat(){if(irc!=null){irc.close();irc=null;}if(sendChat!=null)sendChat.setEnabled(false);}
+    private void sendMessage(){
+        TwitchChat current=irc;String value=chatInput.getText().toString();
+        if(current==null||value.trim().isEmpty())return;
+        sendChat.setEnabled(false);
+        chatSender.execute(()->{boolean ok=current.send(value);runOnUiThread(()->{if(isDestroyed()||irc!=current)return;if(ok&&chatInput.getText().toString().equals(value))chatInput.setText("");else if(!ok)Toast.makeText(this,"Message not sent. Wait a moment or reconnect.",Toast.LENGTH_SHORT).show();sendChat.setEnabled(true);});});
+    }
+    private void navigate(String name){
+        if(!name.equals("Watch")&&player!=null&&player.isPlaying())player.pause();
+        screen=name;layoutContent(); if(!name.equals("Watch"))browse.show(name);
+    }
+    private void updateAccount(){
+        TwitchAccount.Session s=account.current(); accountButton.setText(s==null?"Sign in":"Account");
+    }
+    private void showAccount(){
+        TwitchAccount.Session s=account.current();
+        if(s!=null){new AlertDialog.Builder(this).setTitle("Twitch account").setMessage("Signed in as "+s.login+"\nFollowed channels and chat use your Twitch account. Playback remains anonymous.")
+            .setPositiveButton("Sign out",(d,w)->{authGeneration++;account.clear();disconnectChat();updateAccount();if(!screen.equals("Watch"))browse.refresh();else if(chatOpen)loadChat();authWorker.execute(()->{try{account.revoke(s);}catch(Exception ignored){}});})
+            .setNegativeButton("Close",null).show();return;}
+        if(loginPending){Toast.makeText(this,"Authorization already in progress",Toast.LENGTH_SHORT).show();return;}
+        EditText id=new EditText(this);id.setSingleLine(true);id.setText(account.clientId());id.setHint("Public Twitch Client ID");
+        new AlertDialog.Builder(this).setTitle("Sign in to Twitch").setMessage("Enter this app’s public Twitch Client ID. Create a Public client in the Twitch Developer Console. Never enter a client secret or password here.")
+            .setView(id).setNeutralButton("Developer console",(d,w)->openUrl("https://dev.twitch.tv/console/apps"))
+            .setNegativeButton("Cancel",null).setPositiveButton("Continue",(d,w)->{
+                String client=id.getText().toString().trim();if(!TwitchAccount.validClient(client)){Toast.makeText(this,"Invalid public Client ID",Toast.LENGTH_LONG).show();return;}
+                account.setClient(client);beginLogin(client);
+            }).show();
+    }
+    private void beginLogin(String client){
+        final int request=++authGeneration;loginPending=true;
+        loginDialog=new AlertDialog.Builder(this).setTitle("Twitch authorization").setMessage("Requesting a device code…").setNegativeButton("Cancel",(d,w)->cancelLogin()).setPositiveButton("Open Twitch",null).create();
+        loginDialog.setOnCancelListener(d->cancelLogin());loginDialog.show();loginDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+        authWorker.execute(()->{try{
+            org.json.JSONObject device=account.begin(client);
+            String code=device.getString("user_code"), secret=device.getString("device_code");
+            String uri=device.getString("verification_uri");Uri verified=Uri.parse(uri);
+            if(!"https".equals(verified.getScheme())||!"www.twitch.tv".equals(verified.getHost())||verified.getPort()!=-1||verified.getUserInfo()!=null)throw new java.io.IOException("Unexpected authorization address");
+            int interval=Math.max(5,device.optInt("interval",5));
+            long expires=android.os.SystemClock.elapsedRealtime()+Math.min(1800,device.getInt("expires_in"))*1000L;
+            runOnUiThread(()->{
+                if(request!=authGeneration||isDestroyed())return;
+                loginDialog.setMessage("Code: "+code+"\nAuthorize in your browser, then return to the app. Waiting for Twitch…");
+                loginDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                loginDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->openUrl(uri));
+                openUrl(uri);
+            });
+            while(request==authGeneration&&android.os.SystemClock.elapsedRealtime()<expires){
+                Thread.sleep(interval*1000L);if(request!=authGeneration)return;
+                try{
+                    org.json.JSONObject token=account.poll(client,secret);
+                    if(request!=authGeneration)return;
+                    account.authorize(client,token);
+                    if(request!=authGeneration){account.clear();return;}
+                    runOnUiThread(()->{if(request!=authGeneration||isDestroyed())return;loginPending=false;loginDialog.dismiss();updateAccount();disconnectChat();if(screen.equals("Watch")&&chatOpen)loadChat();else navigate("Following");});return;
+                }catch(TwitchAccount.Failure e){if("authorization_pending".equals(e.reason))continue;if("slow_down".equals(e.reason)){interval+=5;continue;}throw e;}
+            }
+            throw new java.io.IOException("Authorization expired");
+        }catch(Exception e){runOnUiThread(()->{if(request!=authGeneration||isDestroyed())return;loginPending=false;loginDialog.dismiss();new AlertDialog.Builder(this).setTitle("Sign-in incomplete").setMessage("Twitch authorization failed, was denied, or expired. Check your public Client ID and retry.").setPositiveButton("OK",null).show();});}});
+    }
+    private void cancelLogin(){authGeneration++;loginPending=false;}
     private void openChatBrowser() { if (hasChannel()) openUrl("https://www.twitch.tv/popout/" + channel + "/chat"); }
     private void openTwitch() {
         if (!hasChannel()) return;
@@ -438,11 +574,11 @@ public final class MainActivity extends Activity {
                 }
             }
         } catch (Exception ex) { license = "BSD 3-Clause; see the repository LICENSE."; }
-        new AlertDialog.Builder(this).setTitle("Alternate Player NG • 0.1 alpha")
+        new AlertDialog.Builder(this).setTitle("Alternate Player NG • 0.2 alpha")
                 .setMessage("Independent community player, not affiliated with Twitch.\n\n" +
                     "Anonymous playback sends the channel, a locally generated device ID, and network information to Twitch. " +
-                    "Recent channels and playback settings stay on this device. No app analytics, account tokens or crash uploads. " +
-                    "Chat loads Twitch's web content; use the browser for sign-in. Playback is subject to Twitch access restrictions.\n\n" + license)
+                    "Recent channels and playback settings stay on this device. No app analytics or crash uploads. Optional account tokens are encrypted on this device. " +
+                    "Signed-in chat connects directly to Twitch; guest chat loads Twitch web content. Playback is subject to Twitch access restrictions.\n\n" + license)
                 .setNeutralButton("Repository", (d,w) -> openUrl("https://github.com/mr1n-ng/alternate-player-ng"))
                 .setPositiveButton("Close", null).show();
     }
@@ -465,20 +601,21 @@ public final class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(inPip, config); pip = inPip; layoutContent();
     }
     @Override public void onBackPressed() {
-        if (full) toggleFull(); else if (chatOpen) toggleChat(); else super.onBackPressed();
+        if (full) toggleFull(); else if (!screen.equals("Watch")) navigate("Watch"); else if (chatOpen) toggleChat(); else super.onBackPressed();
     }
     @Override protected void onStart() {
-        super.onStart(); foreground = true;
+        super.onStart(); foreground = true; if(chatOpen&&screen.equals("Watch"))loadChat();
         if (resumeOnStart && player != null) { player.play(); resumeOnStart = false; }
     }
     @Override protected void onStop() {
-        foreground = false;
+        foreground = false; disconnectChat();
         if (player != null && !isInPictureInPictureMode()) {
             resumeOnStart = player.getPlayWhenReady(); player.pause();
         }
         super.onStop();
     }
     @Override protected void onDestroy() {
+        authGeneration++;authTimer.removeCallbacksAndMessages(null);authWorker.shutdownNow();chatSender.shutdownNow();disconnectChat();browse.close();
         ++requestId; if (pending != null) pending.cancel(true); resolver.shutdownNow();
         releasePlayer();
         chatPanel.removeView(chat); chat.stopLoading(); chat.destroy();

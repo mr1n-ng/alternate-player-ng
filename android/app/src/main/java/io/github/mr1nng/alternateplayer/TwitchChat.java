@@ -1,0 +1,58 @@
+package io.github.mr1nng.alternateplayer;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import javax.net.ssl.*;
+
+/** Minimal authenticated Twitch IRC client. Each channel has an isolated TLS connection. */
+final class TwitchChat implements AutoCloseable {
+    interface Listener {void status(String s,boolean ready);void message(String name,String message);}
+    private final TwitchAccount.Session session;
+    private final String channel;
+    private final Listener listener;
+    private volatile boolean closed,ready;
+    private volatile Socket socket;
+    private BufferedWriter writer;
+    private long lastSend;
+    TwitchChat(TwitchAccount.Session s,String c,Listener l){session=s;channel=c;listener=l;}
+    void start(){new Thread(this::run,"twitch-chat").start();}
+    private void run(){
+        try {
+            Socket raw=new Socket();socket=raw;raw.connect(new InetSocketAddress("irc.chat.twitch.tv",6697),12000);
+            SSLSocket tls=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(raw,"irc.chat.twitch.tv",6697,true);
+            socket=tls;if(closed){tls.close();return;}
+            SSLParameters p=tls.getSSLParameters();p.setEndpointIdentificationAlgorithm("HTTPS");tls.setSSLParameters(p);
+            tls.setSoTimeout(360000);tls.startHandshake();
+            synchronized(this){writer=new BufferedWriter(new OutputStreamWriter(tls.getOutputStream(),StandardCharsets.UTF_8));}
+            line("CAP REQ :twitch.tv/tags twitch.tv/commands");line("PASS oauth:"+session.access);line("NICK "+session.login);
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(tls.getInputStream(),StandardCharsets.UTF_8))){
+                String s;while(!closed&&(s=boundedLine(reader))!=null){
+                    if(s.startsWith("PING ")){line("PONG "+s.substring(5));continue;}
+                    if(s.contains(" 001 ")){line("JOIN #"+channel);ready=true;listener.status("Connected as "+session.login,true);continue;}
+                    if(s.contains(" RECONNECT"))break;
+                    int i=s.indexOf(" PRIVMSG #"+channel+" :");
+                    if(i>=0){String prefix=s.substring(0,i);String name=displayName(prefix);listener.message(name,s.substring(i+(" PRIVMSG #"+channel+" :").length()));}
+                    else if(s.contains(" NOTICE ")){int sep=s.indexOf(" :",s.indexOf(" NOTICE "));if(sep>=0)listener.message("Twitch",s.substring(sep+2));}
+                }
+            }
+        }catch(Exception ignored){}finally{ready=false;close();listener.status("Chat disconnected · tap Reconnect",false);}
+    }
+    private static String boundedLine(Reader r) throws IOException {
+        StringBuilder b=new StringBuilder();int ch;
+        while((ch=r.read())!=-1){if(ch=='\n')return b.toString();if(ch!='\r'){if(b.length()>=16384)throw new IOException("Oversized chat message");b.append((char)ch);}}
+        return null;
+    }
+    static String displayName(String prefix){
+        if(prefix.startsWith("@")){int end=prefix.indexOf(' ');if(end>0)for(String tag:prefix.substring(1,end).split(";"))if(tag.startsWith("display-name=")&&tag.length()>13)return tag.substring(13);}
+        int start=prefix.lastIndexOf(" :");if(start<0)start=prefix.startsWith(":")?-1:0;else start++;
+        int end=prefix.indexOf('!',start+1);return end>start+1?prefix.substring(start+1,end):"Chat";
+    }
+    private synchronized void line(String s)throws IOException{if(closed||writer==null)throw new IOException("Not connected");writer.write(s);writer.write("\r\n");writer.flush();}
+    synchronized boolean send(String value){
+        String msg=value.replace('\r',' ').replace('\n',' ').trim();
+        if(!ready||msg.isEmpty()||msg.length()>450||System.currentTimeMillis()-lastSend<1800)return false;
+        try{line("PRIVMSG #"+channel+" :"+msg);lastSend=System.currentTimeMillis();listener.message(session.login,msg);return true;}catch(IOException e){close();return false;}
+    }
+    @Override public void close(){closed=true;ready=false;try{Socket s=socket;if(s!=null)s.close();}catch(IOException ignored){}}
+}

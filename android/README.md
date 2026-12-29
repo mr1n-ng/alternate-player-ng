@@ -51,3 +51,18 @@ The app rejects non-Twitch URLs, insecure HTTP channel links, multi-segment VOD/
 ## Licensing
 
 BSD 3-Clause; see [the repository license](../LICENSE) for original add-on attribution. The license and third-party notices are packaged inside the app. AndroidX Media3 is Apache-2.0 licensed. Twitch is a third-party service; the app is not affiliated with it.
+
+## 0.2.0-alpha — discovery and accounts
+
+The **Discover / Following / Watch** navigation uses a charcoal and teal Dark Industrial-inspired design, based on the [Interface Design Collection](https://interfaces.apps.jbl2024.com/). Browse top live streams, categories, channel searches, and (after signing in) followed live streams or all followed channels. Tap a channel to open the existing anonymous Media3 player. Guest direct channel playback is unchanged.
+
+### Twitch account setup (development)
+
+1. Register an application at [Twitch Developer Console](https://dev.twitch.tv/console/apps) with client type **Public**. Twitch may require account 2FA and a registration redirect URL; device flow itself does not use a redirect callback.
+2. Copy the public Client ID, **not** a client secret. In the app, tap Sign in and enter it.
+3. Authorize the displayed device code in Twitch's browser page. Return to the Android app; it polls until authorized, denied, expired or canceled.
+4. Open Following or Discover, choose a stream, and tap Chat. Signed-in chat is native and connects directly to Twitch IRC over TLS.
+
+No shared client secret, passwords, or credentials are checked into the app. Access and refresh tokens are encrypted with an Android Keystore AES-GCM key. Account identity and scopes are validated at startup and hourly; Helix refreshes once after HTTP 401. Sign-out clears local tokens and attempts access-token revocation. Guest web chat is retained. The official Twitch API requires authorization for the directory; guests can still use direct playback. Follow/unfollow mutation, VODs, clips, third-party emotes, mod tools, background playback and automatic chat reconnect are not in this iteration. IRC sends are best-effort; Twitch may reject messages due to channel moderation settings. Account authorization and live browse/chat need real-device testing using your own client ID.
+
+References: [OAuth device code flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow), [Helix API](https://dev.twitch.tv/docs/api/reference/), [Twitch IRC](https://dev.twitch.tv/docs/chat/irc/). PipePipe was reviewed as a reference for modular service browsing; its GPL code is not incorporated.
