@@ -23,6 +23,7 @@ public final class AudioPlaybackService extends Service {
     private MediaSession media;
     private String channel="";
     static volatile boolean active;
+    static volatile String activeChannel="";
     @Override public void onCreate(){
         super.onCreate();
         NotificationManager manager=getSystemService(NotificationManager.class);
@@ -42,7 +43,7 @@ public final class AudioPlaybackService extends Service {
         Uri source=intent.getData();
         try{channel=ChannelInput.parse(intent.getStringExtra("channel"));}catch(Exception e){stopSelf();return START_NOT_STICKY;}
         if(source==null||!"https".equals(source.getScheme())||!"usher.ttvnw.net".equals(source.getHost())){stopSelf();return START_NOT_STICKY;}
-        startForeground(ID,notification(false));active=true;
+        startForeground(ID,notification(false));activeChannel=channel;active=true;
         if(player!=null)player.release();
         androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF);
         player=new ExoPlayer.Builder(this).build();player.setAudioAttributes(AudioAttributes.DEFAULT,true);player.setHandleAudioBecomingNoisy(true);player.setWakeMode(C.WAKE_MODE_LOCAL);
@@ -75,6 +76,7 @@ public final class AudioPlaybackService extends Service {
         media.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP).setState(state,PlaybackState.PLAYBACK_POSITION_UNKNOWN,playing?1:0).build());
         getSystemService(NotificationManager.class).notify(ID,notification(playing));
     }
+    @Override public void onTaskRemoved(Intent rootIntent){if(player==null||!player.getPlayWhenReady())stopSelf();super.onTaskRemoved(rootIntent);}
     @Override public IBinder onBind(Intent intent){return null;}
-    @Override public void onDestroy(){active=false;if(player!=null){player.release();player=null;}media.setActive(false);media.release();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){active=false;activeChannel="";if(player!=null){player.release();player=null;}media.setActive(false);media.release();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

@@ -16,7 +16,7 @@ Report issues or contribute through [GitHub](https://github.com/mr1n-ng/alternat
 
 ## Standalone Android app (alpha)
 
-The native Android app runs independently of the browser extension on Android 8.0 and newer. It includes anonymous live playback using Media3, adaptive and manual quality, buffer profiles, live-window replay, Twitch web chat, fullscreen, picture-in-picture and recent channels. Build instructions, limitations and the privacy statement are in [android/README.md](android/README.md). Download the test APK artifact from [Android CI](https://github.com/mr1n-ng/alternate-player-ng/actions/workflows/android.yml) after a successful build.
+The native Android app runs independently of the browser extension on Android 8.0 and newer. Version 0.3 alpha includes anonymous live playback using Media3, local saved/recent channels, adaptive and manual quality, buffer profiles, live-window replay, fullscreen, picture-in-picture, optional background audio, Twitch account authorization, channel discovery, followed channels, profile and archive browsing, and native chat with optional third-party emotes. Account features require a project-owned public Twitch Client ID; archive items open in Twitch. Build instructions, limitations and the privacy statement are in [android/README.md](android/README.md). Download the test APK artifact from [Android CI](https://github.com/mr1n-ng/alternate-player-ng/actions/workflows/android.yml) after a successful build.
 
 ## Install temporarily
 

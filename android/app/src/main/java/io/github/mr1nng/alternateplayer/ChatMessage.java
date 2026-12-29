@@ -22,7 +22,7 @@ final class ChatMessage {
         int points=text.codePointCount(0,text.length());
         for(String group:emotes.split("/")){
             int colon=group.indexOf(':');if(colon<1)continue;String emote=group.substring(0,colon);
-            if(!emote.matches("[A-Za-z0-9_]{1,90}"))continue;
+            if(!emote.matches("(?:[0-9]{1,20}|emotesv2_[A-Za-z0-9]{1,80})"))continue;
             for(String range:group.substring(colon+1).split(",")){
                 String[] pair=range.split("-");if(pair.length!=2)continue;
                 try{int a=Integer.parseInt(pair[0]),b=Integer.parseInt(pair[1]);if(a<0||b<a||b>=points||result.size()>=30)continue;

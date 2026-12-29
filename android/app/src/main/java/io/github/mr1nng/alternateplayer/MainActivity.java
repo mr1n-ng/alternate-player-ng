@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
     private ChannelLibrary library; private ChannelProfile profile; private RemoteImages images; private ChatEmotes chatEmotes;
     private Uri resolvedUri; private boolean audioOnly, thirdParty, backgroundHandOff;
     private int reconnectAttempts; private boolean chatSendBusy;
-    private final Runnable reconnect = () -> {if(foreground && chatOpen && screen.equals("Watch") && !full && !pip && !isDestroyed() && account.current()!=null)loadChat();};
+    private final Runnable reconnect = this::reconnectChatIfVisible;
     private WebView chat;
     private TwitchAccount account;
     private BrowsePanel browse;
@@ -131,7 +131,7 @@ public final class MainActivity extends Activity {
             String tab=state.getString("screen","Discover");if(!tab.equals("Watch"))navigate(tab);
         } else if (!handleIntent(getIntent())) {
             input.setText(prefs.getString("lastChannel", ""));
-            navigate("Discover");
+            if(AudioPlaybackService.active&&!AudioPlaybackService.activeChannel.isEmpty()){channel=AudioPlaybackService.activeChannel;input.setText(channel);status.setText("Background audio · "+channel);details.setText("Tap Watch to return to video.");saveButton.setText(library.contains(channel)?"Saved ★":"Save ☆");}else navigate("Discover");
         }
     }
 
@@ -500,6 +500,7 @@ public final class MainActivity extends Activity {
         });
         irc=reference[0];irc.start();
     }
+    private void reconnectChatIfVisible(){if(foreground&&chatOpen&&screen.equals("Watch")&&!full&&!pip&&!isDestroyed()&&account.current()!=null)loadChat();}
     private void disconnectChat(){authTimer.removeCallbacks(reconnect);if(irc!=null){irc.close();irc=null;}chatSendBusy=false;if(sendChat!=null)sendChat.setEnabled(false);}
     private void sendMessage(){
         TwitchChat current=irc;String value=chatInput.getText().toString();
