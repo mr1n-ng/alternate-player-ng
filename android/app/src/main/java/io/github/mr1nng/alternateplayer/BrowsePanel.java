@@ -30,7 +30,7 @@ final class BrowsePanel {
     BrowsePanel(Activity h,TwitchAccount a,Consumer<String> open,Runnable login) {
         host=h;account=a;watch=open;signIn=login;
         view=column();view.setPadding(dp(16),dp(8),dp(16),dp(8));view.setBackgroundColor(0xff101619);
-        title=text("Discover",24,0xffeff5f5);title.setTypeface(null,1);view.addView(title);
+        title=text("Discover",24,0xffeff5f5);title.setTypeface(null,android.graphics.Typeface.BOLD);view.addView(title);
         LinearLayout row=new LinearLayout(h);row.setGravity(Gravity.CENTER_VERTICAL);
         search=new EditText(h); search.setSingleLine(true);search.setHint("Search channels or category");search.setTextColor(Color.WHITE);
         search.setTextSize(15);search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
@@ -42,7 +42,7 @@ final class BrowsePanel {
         more=button("Load more",()->load(true));more.setVisibility(View.GONE);view.addView(more);
     }
     private int dp(int x){return Math.round(x*host.getResources().getDisplayMetrics().density);}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(host);l.setOrientation(1);return l;}
+    private LinearLayout column(){LinearLayout l=new LinearLayout(host);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private TextView text(String s,int size,int color){TextView t=new TextView(host);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
     private Button button(String s,Runnable r){Button b=new Button(host);b.setText(s);b.setAllCaps(false);b.setOnClickListener(v->r.run());return b;}
     void show(String name){tab=name;allFollows=false;endpoint=name.equals("Following")?"streams/followed":"streams";query="";game="";search.setText("");search.setVisibility(name.equals("Following")?View.GONE:View.VISIBLE);((View)search.getParent()).setVisibility(name.equals("Following")?View.GONE:View.VISIBLE);mode.setText(name.equals("Following")?"All followed channels":"Categories");title.setText(name);reset();}
@@ -91,7 +91,7 @@ final class BrowsePanel {
         LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(-1,-2);cardParams.bottomMargin=dp(8);results.addView(card,cardParams);
         ImageView image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setBackgroundColor(0xff34434a);card.addView(image,new LinearLayout.LayoutParams(dp(112),dp(68)));
         LinearLayout words=column();words.setPadding(dp(12),0,0,0);card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-        TextView nameView=text(name,17,0xfff0f7f6);nameView.setTypeface(null,1);nameView.setMaxLines(1);words.addView(nameView);
+        TextView nameView=text(name,17,0xfff0f7f6);nameView.setTypeface(null,android.graphics.Typeface.BOLD);nameView.setMaxLines(1);words.addView(nameView);
         if(!cat){String line=live?"● LIVE":(follow?"FOLLOWED":"OFFLINE");if(item.has("viewer_count"))line+="  ·  "+item.optInt("viewer_count")+" viewers";words.addView(text(line,12,live?0xff67e8cc:0xffa4b7b9));}
         if(!desc.isEmpty()){TextView t=text(desc,13,0xffd0dedf);t.setMaxLines(2);words.addView(t);}if(!gameName.isEmpty())words.addView(text(gameName,12,0xff9aafb3));
         card.setContentDescription(name+(live?", live":"")+(cat?", browse category":", watch channel"));
