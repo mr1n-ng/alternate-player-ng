@@ -1,0 +1,53 @@
+# Alternate Player NG for Android
+
+An independent, installable Android app for watching Twitch live channels. This is a native Android port of the repository's playback handshake; it uses AndroidX Media3 for HLS decoding rather than the browser player/worker. No Firefox, Chrome extension or additional server is needed.
+
+## Install / build
+
+**Status: 0.1.0-alpha (experimental).** Android 8.0 (API 26) or later. A supported Android System WebView is needed for the embedded chat.
+
+- Download the `alternate-player-ng-android-debug` artifact from a successful [Android CI run](https://github.com/mr1n-ng/alternate-player-ng/actions/workflows/android.yml), extract it, and install the APK. Android may ask permission to install from the source app. Verify its SHA-256 against the included checksum. Debug builds are for testing, not production distribution.
+- Or open the `android/` directory in Android Studio with JDK 17, Android SDK 35, and Build Tools 35.0.0.
+- From a terminal (the committed Gradle wrapper downloads the pinned version):
+
+  ```sh
+  cd android
+  ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+  adb install -r app/build/outputs/apk/debug/app-debug.apk
+  ```
+
+On Windows, use `gradlew.bat`. The versioned CI workflow uses the pinned Gradle wrapper and provides the APK and checksum. Release builds require the maintainer's own signing key; do not commit a keystore.
+
+## Use
+
+1. Enter a Twitch channel name or link and tap **Watch**. Alternatively, share a Twitch channel URL to Alternate Player NG.
+2. Tap the video for standard playback controls. The toolbar provides **−15s**, **Live**, **Quality**, **Chat**, **PiP**, **Retry**, **Share** and **Open Twitch**. Swipe the toolbar on narrow devices.
+3. **Quality** chooses a supported fixed video rendition or adaptive bitrate. **Settings** changes the buffer profile and optionally requests HEVC; switching settings reconnects to the stream. HEVC needs a compatible device and stream.
+4. **Chat** opens Twitch's official web chat alongside playback (below the player in portrait, beside it in landscape). The browser button is available if chat fails or sign-in is needed.
+5. The recent channel list is stored locally; clear it from **Recent**.
+
+## Scope and limitations
+
+- Anonymous live playback only. No account login, subscription-only streams, VODs, follows, signed-in chat, background audio service, channel discovery, or protected playback. Access errors should be opened in Twitch; the app does not bypass restrictions.
+- Replay uses the seekable HLS live window rather than the browser extension's independent replay buffer. The amount of available history depends on the stream.
+- Twitch's web GraphQL playback handshake is an unofficial integration that can change or stop working. Requests use the existing extension's normal site player type. No ad filtering, alternate ad-free player type, ad-event fabrication, or DRM bypass is implemented. Ad delivery and compatibility are not validated.
+- Chat is a sandboxed WebView without credential access or cookie persistence enabled; Twitch may block embedded chat, require cookies/authentication, or change its UI. Use the external browser in such cases.
+- Media3 handles adaptive playback and MPEG-TS/fragmented MP4 with device-supported codecs. HEVC availability and smoothness depend on the Android decoder. The default H.264 request is intended for broad compatibility.
+- The native version does not claim complete feature parity with the extension.
+
+## Privacy and security
+
+The only app permission is internet access. Playback sends a channel name, randomly generated local device ID and network metadata to Twitch. The playback token and signed manifest URL are used in memory and not saved by app code. Media3 internal logging is disabled. The app stores recent channels, last channel and settings in private preferences. No app analytics, crash-report uploads or third-party account credential collection. Twitch receives requests and may collect information under its own privacy policies. Web chat also loads Twitch's web resources. Android's system/device logging is outside the app's control.
+
+The app rejects non-Twitch URLs, insecure HTTP channel links, multi-segment VOD/clip paths, and lookalike domains. Android cleartext traffic is disabled. Browser links open through a chooser. No WebView native JavaScript bridge or local-file access is enabled. No app credentials are requested.
+
+## Test checklist
+
+- Unit tests cover ordinary names, shared links, spoofed domain/credential/port cases and unsupported paths.
+- On a physical phone and tablet: watch a public live channel; test pause, auto/manual quality, live seek, replay, landscape, chat, picture-in-picture, channel changes, background/foreground, offline recovery and the official Twitch fallback.
+- Test H.264 and HEVC separately on an appropriate device. Test slow connections with all three buffer profiles. Verify that protected/restricted channels fail gracefully and no signed URLs appear in app-generated error messages.
+- Confirm app start from a launcher and the Android share sheet, and inspect Android 15/16 system bar and keyboard layout.
+
+## Licensing
+
+BSD 3-Clause; see [the repository license](../LICENSE) for original add-on attribution. The license and third-party notices are packaged inside the app. AndroidX Media3 is Apache-2.0 licensed. Twitch is a third-party service; the app is not affiliated with it.

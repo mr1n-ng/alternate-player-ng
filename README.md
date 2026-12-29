@@ -1,6 +1,6 @@
 # Alternate Player for Twitch.tv NG
 
-Alternate Player for Twitch.tv NG is a community continuation of Alexander Choporov’s (CoolCmd) Firefox add-on. The original appears unmaintained. Its latest listed release is 2026.6.21, published June 21, 2026. [Original add-on and release history](https://addons.mozilla.org/en-US/firefox/addon/twitch_5/versions/)
+Alternate Player for Twitch.tv NG is an independently maintained open-source Twitch live player by mr1n-ng, available as a browser extension and experimental standalone Android app.
 
 It replaces Twitch’s desktop live player with an alternate player that supports quality selection, buffering controls, instant replay, and a docked chat. [Download the latest XPI](https://github.com/mr1n-ng/alternate-player-ng/releases/latest)
 
@@ -10,11 +10,13 @@ It replaces Twitch’s desktop live player with an alternate player that support
 - Docks Twitch’s own chat beside the video in Firefox. Use the chat button or press **C** to toggle it. Firefox container tabs open chat in the same container to preserve the Twitch login.
 - Removes legacy crash-report uploads and keeps basic diagnostics local. The player also narrows host permissions and copies ordinary Twitch channel links.
 
-## Credit and support
+## Licensing and support
 
-CoolCmd created the original player. The existing donation link still goes to his donation page. [Donate to CoolCmd](https://coolcmd.github.io/tw5/donate.html) · [CoolCmd’s website](https://coolcmd.github.io/) · [Original privacy policy](https://coolcmd.github.io/privacy.html)
+Report issues or contribute through [GitHub](https://github.com/mr1n-ng/alternate-player-ng/issues). The original BSD 3-Clause license and asset attributions are included in [LICENSE](LICENSE). The fMP4 and HEVC demuxing code is based on the playback patch by Alagesia. [ATP-Twitch playback commit](https://github.com/Alagesia/ATP-Twitch/commit/5a0410ab20ec5edba226eafcbce0d5039ccaa1a8)
 
-The original BSD 3-Clause license and asset attributions are included in [extension/LICENSE](extension/LICENSE). The fMP4 and HEVC demuxing code is based on the playback patch by Alagesia. [ATP-Twitch playback commit](https://github.com/Alagesia/ATP-Twitch/commit/5a0410ab20ec5edba226eafcbce0d5039ccaa1a8)
+## Standalone Android app (alpha)
+
+The native Android app runs independently of the browser extension on Android 8.0 and newer. It includes anonymous live playback using Media3, adaptive and manual quality, buffer profiles, live-window replay, Twitch web chat, fullscreen, picture-in-picture and recent channels. Build instructions, limitations and the privacy statement are in [android/README.md](android/README.md). Download the test APK artifact from [Android CI](https://github.com/mr1n-ng/alternate-player-ng/actions/workflows/android.yml) after a successful build.
 
 ## Install temporarily
 

@@ -1,7 +1,7 @@
 {
 	"M0001":
 	{
-		"message": "Продолжение, судя по всему, заброшенного проигрывателя Twitch от CoolCmd. Исправления fMP4/HEVC, боковой чат и диагностика.",
+		"message": "Открытый проигрыватель Twitch с поддержкой fMP4/HEVC, боковым чатом и локальной диагностикой.",
 		"description": "Краткое описание расширения. Копия этой строки есть в AMO и Windows Store."
 	},
 	"M0010":
@@ -372,20 +372,11 @@
 	"F0528":
 	{
 		"message": "Связаться с разработчиком расширения",
-		"description": "Пункт меню. Копия F1510, F1067, description_xx.txt, donate_xx.html."
+		"description": "Пункт меню."
 	},
 	"A0529":
 	{
 		"message": "Нашли ошибку в расширении Alternate Player for Twitch.tv? Есть идеи как его улучшить? Отправьте сообщение разработчику расширения."
-	},
-	"F0530":
-	{
-		"message": "Поддержать автора оригинала CoolCmd",
-		"description": "Копия F1000."
-	},
-	"A0531":
-	{
-		"message": "Открыть страницу пожертвований Александра Чопорова (CoolCmd), автора оригинального Alternate Player for Twitch.tv."
 	},
 	"A0532":
 	{
@@ -1034,7 +1025,7 @@
 	},
 	"F0723":
 	{
-		"message": "Вы можете <a href='https://coolcmd.github.io/tw5/translate.html' target='_blank' rel='noopener noreferrer'>самостоятельно перевести</a> расширение на новый язык, а также исправить и дополнить существующий перевод."
+		"message": "Исправления и дополнения перевода можно предложить в репозитории NG на GitHub."
 	},
 	"F0729":
 	{
@@ -1050,19 +1041,7 @@
 	},
 	"F1000":
 	{
-		"message": "<p><svg><use href='#svg-donate'/></svg>$EXTENSION_AUTHOR$ создал <a href='https://addons.mozilla.org/en-US/firefox/addon/twitch_5/' target='_blank' rel='noopener noreferrer'>$FULL_EXTENSION_NAME$</a>. NG продолжает его работу, поскольку оригинал, судя по всему, больше не поддерживается.</p><p><a href='https://coolcmd.github.io/tw5/donate.html' target='_blank' rel='noopener noreferrer'>Поддержать CoolCmd</a> · <a href='https://coolcmd.github.io/' target='_blank' rel='noopener noreferrer'>Сайт CoolCmd</a></p>",
-		"placeholders":
-		{
-			"FULL_EXTENSION_NAME":
-			{
-				"content": "Alternate Player for Twitch.tv"
-			},
-			"EXTENSION_AUTHOR":
-			{
-				"content": "Alexander Choporov (CoolCmd)"
-			}
-		},
-		"description": "Новость. Копия A0531, donate_xx.html."
+		"message": "<p>Alternate Player for Twitch.tv NG — независимо поддерживаемый проект с открытым исходным кодом. <a href='https://github.com/mr1n-ng/alternate-player-ng' target='_blank' rel='noopener noreferrer'>Репозиторий проекта и поддержка</a>.</p>"
 	},
 	"J1003":
 	{
@@ -1156,7 +1135,7 @@
 	},
 	"F1042":
 	{
-		"message": "<p>Некоторое время назад компания Google удалила расширение из своего Интернет-магазина, потому что владельцам сайта Twitch.tv не понравилось имя расширения. Поэтому я изменил имя расширения с <cite>Twitch 5</cite> на <cite>Alternate Player for Twitch.tv</cite>. Это единственное изменение. Разрабатывает расширение по-прежнему <cite>Alexander Choporov (CoolCmd)</cite>. Расширение ждёт вас в Интернет-магазине Google по <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>новому адресу</a>.</p>",
+		"message": "<p>Оригинальное расширение было переименовано из <cite>Twitch 5</cite> в <cite>Alternate Player for Twitch.tv</cite>.</p>",
 		"description": "Новость."
 	},
 	"F1043":
@@ -1176,7 +1155,7 @@
 	},
 	"F1049":
 	{
-		"message": "<p>В расширение добавлен полнофункциональный чат, который аналогичен чату во всплывающем окне сайта Twitch.tv.</p><p>Теперь в чат небольшой высоты (например, прикреплённого к нижней или верхней стороне окна) влезет намного больше <a href='https://coolcmd.github.io/img/tw5/messages.png' target='_blank' rel='noopener noreferrer'>сообщений</a> и <a href='https://coolcmd.github.io/img/tw5/emotes.png' target='_blank' rel='noopener noreferrer'>смайликов</a>. Эта оптимизация совместима с текущими версиями расширений браузера BetterTTV и FrankerFaceZ.</p><p>В настройки проигрывателя добавлены тема оформления “Инкогнито” и выбор версии чата.</p>",
+		"message": "<p>Добавлен чат, аналогичный чату во всплывающем окне Twitch, с оптимизацией сообщений и смайликов.</p><p>Добавлены тема «Инкогнито» и выбор версии чата.</p>",
 		"description": "Новость."
 	},
 	"J1055":
@@ -1437,8 +1416,9 @@
 	"R0011": {
 		"message": "Чат Twitch · Alternate Player NG"
 	},
-	"R0012": {
-		"message": "<p>Расширение переименовано в Alternate Player for Twitch.tv NG и продолжает работу CoolCmd, чей оригинал, судя по всему, больше не поддерживается. Чат Twitch снова открывается в боковой панели Firefox.</p>"
+	"R0012":
+	{
+		"message": "<p>Расширение переименовано в Alternate Player for Twitch.tv NG. Чат Twitch снова открывается в боковой панели Firefox.</p>"
 	},
 	"R0013": {
 		"message": "Положение чата"
