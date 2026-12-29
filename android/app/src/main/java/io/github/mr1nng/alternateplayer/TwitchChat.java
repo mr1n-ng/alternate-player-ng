@@ -7,7 +7,7 @@ import javax.net.ssl.*;
 
 /** Minimal authenticated Twitch IRC client. Each channel has an isolated TLS connection. */
 final class TwitchChat implements AutoCloseable {
-    interface Listener {void status(String s,boolean ready);void message(String name,String message);}
+    interface Listener {void status(String s,boolean ready);void message(ChatMessage message);}
     private final TwitchAccount.Session session;
     private final String channel;
     private final Listener listener;
@@ -15,11 +15,12 @@ final class TwitchChat implements AutoCloseable {
     private volatile Socket socket;
     private BufferedWriter writer;
     private long lastSend;
+    boolean ready(){return ready&&!closed;}
     TwitchChat(TwitchAccount.Session s,String c,Listener l){session=s;channel=c;listener=l;}
     void start(){new Thread(this::run,"twitch-chat").start();}
     private void run(){
         try {
-            Socket raw=new Socket();socket=raw;raw.connect(new InetSocketAddress("irc.chat.twitch.tv",6697),12000);
+            if(closed)return;Socket raw=new Socket();socket=raw;if(closed){raw.close();return;}raw.connect(new InetSocketAddress("irc.chat.twitch.tv",6697),12000);
             SSLSocket tls=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(raw,"irc.chat.twitch.tv",6697,true);
             socket=tls;if(closed){tls.close();return;}
             SSLParameters p=tls.getSSLParameters();p.setEndpointIdentificationAlgorithm("HTTPS");tls.setSSLParameters(p);
@@ -28,12 +29,13 @@ final class TwitchChat implements AutoCloseable {
             line("CAP REQ :twitch.tv/tags twitch.tv/commands");line("PASS oauth:"+session.access);line("NICK "+session.login);
             try(BufferedReader reader=new BufferedReader(new InputStreamReader(tls.getInputStream(),StandardCharsets.UTF_8))){
                 String s;while(!closed&&(s=boundedLine(reader))!=null){
-                    if(s.startsWith("PING ")){line("PONG "+s.substring(5));continue;}
-                    if(s.contains(" 001 ")){line("JOIN #"+channel);ready=true;listener.status("Connected as "+session.login,true);continue;}
-                    if(s.contains(" RECONNECT"))break;
-                    int i=s.indexOf(" PRIVMSG #"+channel+" :");
-                    if(i>=0){String prefix=s.substring(0,i);String name=displayName(prefix);listener.message(name,s.substring(i+(" PRIVMSG #"+channel+" :").length()));}
-                    else if(s.contains(" NOTICE ")){int sep=s.indexOf(" :",s.indexOf(" NOTICE "));if(sep>=0)listener.message("Twitch",s.substring(sep+2));}
+                    IrcLine frame=IrcLine.parse(s);
+                    if(frame.command.equals("PING")){line("PONG "+frame.parameters);continue;}
+                    if(frame.command.equals("001")){line("JOIN #"+channel);ready=true;listener.status("Connected as "+session.login,true);continue;}
+                    if(frame.command.equals("RECONNECT"))break;
+                    if(frame.command.equals("PRIVMSG")&&frame.target.equals("#"+channel))listener.message(ChatMessage.parse(frame.prefix,frame.message));
+                    else if(frame.command.equals("NOTICE"))listener.message(ChatMessage.plain("Twitch",frame.message));
+
                 }
             }
         }catch(Exception ignored){}finally{ready=false;close();listener.status("Chat disconnected · tap Reconnect",false);}
@@ -51,8 +53,8 @@ final class TwitchChat implements AutoCloseable {
     private synchronized void line(String s)throws IOException{if(closed||writer==null)throw new IOException("Not connected");writer.write(s);writer.write("\r\n");writer.flush();}
     synchronized boolean send(String value){
         String msg=value.replace('\r',' ').replace('\n',' ').trim();
-        if(!ready||msg.isEmpty()||msg.length()>450||System.currentTimeMillis()-lastSend<1800)return false;
-        try{line("PRIVMSG #"+channel+" :"+msg);lastSend=System.currentTimeMillis();listener.message(session.login,msg);return true;}catch(IOException e){close();return false;}
+        if(!ready||msg.isEmpty()||msg.length()>450||(lastSend!=0&&android.os.SystemClock.elapsedRealtime()-lastSend<1800))return false;
+        try{line("PRIVMSG #"+channel+" :"+msg);lastSend=android.os.SystemClock.elapsedRealtime();listener.message(ChatMessage.plain(session.login,msg));return true;}catch(IOException e){close();return false;}
     }
     @Override public void close(){closed=true;ready=false;try{Socket s=socket;if(s!=null)s.close();}catch(IOException ignored){}}
 }

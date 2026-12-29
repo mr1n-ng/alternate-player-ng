@@ -21,6 +21,8 @@ final class TwitchAccount {
     private final SharedPreferences prefs;
     private static final String KEY = "apng-twitch-session-v1";
     private volatile Session session;
+    private long epoch;
+    private final Object refreshLock=new Object();
     TwitchAccount(Context context) {
         prefs = context.getSharedPreferences("twitch_account", Context.MODE_PRIVATE);
         try {
@@ -48,10 +50,10 @@ final class TwitchAccount {
         Failure(int s,String r) {super(s == 401 ? "Twitch session needs attention. Sign in again." : "Twitch request failed (HTTP "+s+").");status=s;reason=r;}
     }
     Session current() {return session;}
-    String clientId() {return prefs.getString("client", "");}
+    String clientId() {return prefs.getString("client", BuildConfig.TWITCH_CLIENT_ID);}
     static boolean validClient(String s) {return s != null && s.matches("[A-Za-z0-9]{20,80}");}
     void setClient(String c) {prefs.edit().putString("client",c).apply();}
-    synchronized void clear() {session=null;prefs.edit().remove("session").apply();}
+    synchronized void clear() {epoch++;session=null;prefs.edit().remove("session").apply();}
     void revoke(Session old) throws Exception { if(old != null) request(ID+"revoke",form("client_id",old.client,"token",old.access),null,null); }
     private javax.crypto.SecretKey key() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
@@ -78,9 +80,11 @@ final class TwitchAccount {
     JSONObject poll(String client,String code) throws Exception {
         return request(ID+"token",form("client_id",client,"scopes",SCOPES,"device_code",code,"grant_type","urn:ietf:params:oauth:grant-type:device_code"),null,null);
     }
-    synchronized Session authorize(String client,JSONObject token) throws Exception {
+    Session authorize(String client,JSONObject token) throws Exception {
+        long version; synchronized(this){version=epoch;}
         Session next=check(client,token.getString("access_token"),token.getString("refresh_token"));
-        save(next); return next;
+        synchronized(this){if(version!=epoch)throw new IOException("Authorization canceled.");save(next);}
+        return next;
     }
     private Session check(String client,String access,String refresh) throws Exception {
         JSONObject v=request(ID+"validate",null,"OAuth "+access,null);
@@ -94,18 +98,23 @@ final class TwitchAccount {
         }
         return new Session(client,access,refresh,v.getString("login"),v.getString("user_id"));
     }
-    synchronized Session validate() throws Exception {
+    Session validate() throws Exception {
         Session old=session;if(old==null)throw new IOException("Sign in to Twitch first.");
-        try {Session next=check(old.client,old.access,old.refresh);session=next;return next;}
+        try {Session next=check(old.client,old.access,old.refresh);synchronized(this){if(session==old)session=next;return session;}}
         catch(Failure e){if(e.status!=401)throw e;return refresh(old);}
     }
-    private synchronized Session refresh(Session old) throws Exception {
-        if(session==null)throw new IOException("Signed out.");
-        if(session!=old && !session.access.equals(old.access))return session;
-        try {
-            JSONObject t=request(ID+"token",form("client_id",old.client,"grant_type","refresh_token","refresh_token",old.refresh),null,null);
-            Session next=check(old.client,t.getString("access_token"),t.optString("refresh_token",old.refresh));save(next);return next;
-        }catch(Failure e){if(e.status==400||e.status==401)clear();throw e;}
+    private Session refresh(Session old) throws Exception {
+        synchronized(refreshLock){
+            long version;Session current;
+            synchronized(this){current=session;version=epoch;}
+            if(current==null||!current.client.equals(old.client)||!current.user.equals(old.user))throw new IOException("Signed out.");
+            if(!current.access.equals(old.access))return current;
+            try {
+                JSONObject t=request(ID+"token",form("client_id",old.client,"grant_type","refresh_token","refresh_token",old.refresh),null,null);
+                Session next=check(old.client,t.getString("access_token"),t.optString("refresh_token",old.refresh));
+                synchronized(this){if(epoch!=version||session==null)throw new IOException("Signed out.");save(next);return next;}
+            }catch(Failure e){if(e.status==400||e.status==401)synchronized(this){if(epoch==version)clear();}throw e;}
+        }
     }
     JSONObject helix(String path,String... query) throws Exception {
         Session old=session;if(old==null)throw new IOException("Sign in to Twitch first.");

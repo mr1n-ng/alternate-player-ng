@@ -1,6 +1,12 @@
 plugins { id 'com.android.application' }
 
+def twitchClientId = providers.gradleProperty('TWITCH_CLIENT_ID').orElse('').get()
+if (!twitchClientId.isEmpty() && !(twitchClientId ==~ /[A-Za-z0-9]{20,80}/)) {
+    throw new GradleException('TWITCH_CLIENT_ID must be a public Twitch Client ID')
+}
+
 android {
+    buildFeatures { buildConfig true }
     namespace 'io.github.mr1nng.alternateplayer'
     compileSdk 35
 
@@ -8,8 +14,9 @@ android {
         applicationId 'io.github.mr1nng.alternateplayer'
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName '0.2.0-alpha'
+        versionCode 3
+        versionName '0.3.0-alpha'
+        buildConfigField 'String', 'TWITCH_CLIENT_ID', '"' + twitchClientId + '"'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

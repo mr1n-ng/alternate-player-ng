@@ -66,3 +66,16 @@ The **Discover / Following / Watch** navigation uses a charcoal and teal Dark In
 No shared client secret, passwords, or credentials are checked into the app. Access and refresh tokens are encrypted with an Android Keystore AES-GCM key. Account identity and scopes are validated at startup and hourly; Helix refreshes once after HTTP 401. Sign-out clears local tokens and attempts access-token revocation. Guest web chat is retained. The official Twitch API requires authorization for the directory; guests can still use direct playback. Follow/unfollow mutation, VODs, clips, third-party emotes, mod tools, background playback and automatic chat reconnect are not in this iteration. IRC sends are best-effort; Twitch may reject messages due to channel moderation settings. Account authorization and live browse/chat need real-device testing using your own client ID.
 
 References: [OAuth device code flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow), [Helix API](https://dev.twitch.tv/docs/api/reference/), [Twitch IRC](https://dev.twitch.tv/docs/chat/irc/). PipePipe was reviewed as a reference for modular service browsing; its GPL code is not incorporated.
+
+## 0.3.0-alpha — everyday usability
+
+- Guest-friendly Discover, local Saved and recent channels, direct playback.
+- Adaptive multi-column directory, preview thumbnails, profile and archive catalogues.
+- Channel profiles, public videos and clips use Helix; archive items deliberately open Twitch rather than claiming native VOD support.
+- Live stream remains available while browsing in an in-app mini control strip.
+- Foreground audio mode disables video selection. Explicit **More → Background listening** hands playback to a private Android media foreground service with an Android media notification (play, pause, stop, return to video). A stream may still use muxed audio/video where Twitch does not offer a separate rendition. Returning to video resolves the live stream again.
+- Native chat displays static official Twitch emotes, user colours and role labels, reconnects with bounded backoff. Optional BTTV, FFZ and 7TV static emote lookups require explicit opt-in in Settings; public channel IDs and requests go to those services, never OAuth credentials. No animated/overlay emote rendering yet.
+- Added protocol tests for Unicode emote indices and exact IRC command parsing.
+- Register one project-owned Twitch **Public** application, then optionally build with `./gradlew -PTWITCH_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID :app:assembleDebug` to ship it as the default. The unconfigured build allows testers to enter that ID once; never supply a secret. Guest functions do not require OAuth.
+
+Device testing remains necessary for account authorization, live APIs, background service behavior and third-party emotes.
