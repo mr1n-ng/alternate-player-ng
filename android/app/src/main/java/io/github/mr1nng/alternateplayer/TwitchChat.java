@@ -45,7 +45,7 @@ final class TwitchChat implements AutoCloseable {
     }
     static String displayName(String prefix){
         if(prefix.startsWith("@")){int end=prefix.indexOf(' ');if(end>0)for(String tag:prefix.substring(1,end).split(";"))if(tag.startsWith("display-name=")&&tag.length()>13)return tag.substring(13);}
-        int start=prefix.lastIndexOf(" :");if(start<0)start=prefix.startsWith(":")?-1:0;else start++;
+        int start=prefix.lastIndexOf(" :");if(start<0)start=prefix.startsWith(":")?0:-1;else start++;
         int end=prefix.indexOf('!',start+1);return end>start+1?prefix.substring(start+1,end):"Chat";
     }
     private synchronized void line(String s)throws IOException{if(closed||writer==null)throw new IOException("Not connected");writer.write(s);writer.write("\r\n");writer.flush();}
